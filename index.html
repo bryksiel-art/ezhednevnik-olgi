@@ -737,7 +737,11 @@ function foodHas(home,ingredient){
  return home.some(item=>{
   const normalized=foodNormal(item.t||item);
   if(!normalized)return false;
-  return aliases.some(a=>normalized.split(' ').some(word=>word.startsWith(a)));
+  const words=normalized.split(' ');
+  return aliases.some(alias=>{
+   if(alias.includes(' '))return normalized===alias||normalized.startsWith(alias)||normalized.includes(' '+alias);
+   return words.some(word=>word===alias||(!['сыр','рис','лук'].includes(alias)&&alias.length>=3&&word.startsWith(alias)));
+  });
  });
 }
 function foodRecipeMatches(r){
@@ -1194,7 +1198,7 @@ function v6FreeTimeCandidates(){
  (S.inbox||[]).forEach(x=>add('inbox',x,x.category||'Личное',/Академия семьи|Детская афиша|Мама-юрист|Учёба|Цифровая колыбель|Бизнес-лаборатория|БАНКРОЛОТ/.test(x.category||'')?'Мои проекты':/Дом|Покупки|Садик|Малышка/.test(x.category||'')?'Дом и семья': 'Для себя',20,{includeFuture:true}));
  (S.calls||[]).forEach(x=>add('calls',x,'Звонки','Дом и семья',10,{sampleKey:'calls',includeFuture:true}));
  (S.kind||[]).forEach(x=>add('kind',x,'Садик','Дом и семья',15,{sampleKey:'kind',includeFuture:true}));
- (S.buys||[]).forEach(x=>add('buys',x,'Покупки','Дом и семья',10,{sampleKey:'buys',includeFuture:true}));
+ 
  (S.groceries||[]).forEach(x=>add('groceries',x,'Продукты','Дом и семья',10,{includeFuture:true}));
  (S.gifts||[]).forEach(x=>add('gifts',x,'Подарки','Дом и семья',20,{sampleKey:'gifts',includeFuture:true}));
  (S.docs||[]).forEach(x=>{
@@ -1208,10 +1212,7 @@ function v6FreeTimeCandidates(){
   if(!['В работе','Готово'].includes(status)&&!x.publishDate)return;
   add('social',x,'Посты · '+(x.net||'Сообщество'),'Мои проекты',30,{includeFuture:true});
  });
- (S.orders||[]).forEach(x=>{
-  if((x.st||'В избранном')!=='В избранном')return;
-  add('orders',x,'Покупки и заказы','Дом и семья',10,{sampleKey:'orders',includeFuture:true});
- });
+ 
  (S.estate||[]).forEach(x=>add('estate',x,'Недвижимость','Мои проекты',25,{sampleKey:'estate',includeFuture:true}));
  (S.heritageTasks||[]).forEach(x=>add('heritage',x,'Наследие','Мои проекты',25,{includeFuture:true}));
  (S.courtCases||[]).filter(x=>!x.done&&x.prepare).forEach(x=>add('court',{...x,t:'Дело '+x.name+': '+x.prepare,due:x.prepDue||''},'Судебные дела','Мои проекты',45,{includeFuture:true}));
