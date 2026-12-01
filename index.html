@@ -618,18 +618,39 @@ function heritageFoundationSeed(){
  S.heritageFoundationSeeded2026=true;save();
 }
 heritageFoundationSeed();
+
+/* Updated review: T05 final packet check, T06 actual sending proof.
+   No assumed statuses, and no fabricated contact dates. */
+const HERITAGE_PRIORITY_REVIEW=[
+ {id:'heritage-review-v4-2026',t:'T05. Сверить окончательную редакцию пакета v4 от 02.10.2026: пять адресатов, тексты, приложения и полномочия представителя.'},
+ {id:'heritage-review-sent-2026',t:'T06. Проверить фактическую отправку пяти запросов: исходящие письма, почту, квитанции, входящие номера; установить подтверждённый статус каждого.'}
+];
+function heritageReviewMigrate(){
+ if(S.heritageReview20261202)return;
+ S.heritageTasks=Array.isArray(S.heritageTasks)?S.heritageTasks:[];
+ for(const item of HERITAGE_PRIORITY_REVIEW){
+  if(!S.heritageTasks.some(x=>x.id===item.id||x.t===item.t))S.heritageTasks.unshift({id:item.id,t:item.t,due:'',done:0});
+ }
+ S.heritageReview20261202=true;save();
+}
+heritageReviewMigrate();
+
 function vHeritage(){
- let out='<div class="card"><h3>📜 Наследие Виктории Ельфиной</h3><p class="mut">Рабочая дорожная карта по пакету запросов v4 от 02.10.2026. Ничего не отмечено отправленным автоматически. Контакты перепроверять на официальном сайте в день отправки.</p><p class="mut">Цель: подтвердить авторство, историю создания и переход прав по пяти контрольным произведениям, а не делать общий запрос сразу по сотням работ.</p></div>';
- out+='<div class="card"><h3>1. Подготовка документов и доказательств</h3>';
- S.heritageTasks.forEach(x=>{out+='<div class="row'+(x.done?' done':'')+'"><input type="checkbox" '+(x.done?'checked':'')+' onchange="updatePrivateRecord(\'heritage\',\''+safe(x.id)+'\',\'done\',this.checked?1:0)"><div class="txt"><input value="'+safe(x.t)+'" onchange="updatePrivateRecord(\'heritage\',\''+safe(x.id)+'\',\'t\',this.value)"><input type="date" aria-label="Срок" value="'+safe(x.due||'')+'" onchange="updatePrivateRecord(\'heritage\',\''+safe(x.id)+'\',\'due\',this.value)"></div><button class="del" onclick="removePrivateRecord(\'heritage\',\''+safe(x.id)+'\')">✕</button></div>'});
- out+='<div class="frm"><input id="private_heritage" placeholder="Добавить своё действие"><input id="private_deadline" type="date" aria-label="Срок"><button class="add" onclick="addPrivateRecord(\'heritage\')">＋</button></div></div>';
+ let out='<div class="card"><h3>📜 Наследие Виктории Ельфиной</h3><p class="mut">Рабочий пакет запросов v4 от 02.10.2026. По последней доступной сверке отправка, ответы и принадлежность прав документально не подтверждены. Сохраняй реальные статусы вручную.</p><p><b>Следующий этап: T05 — сверить комплект первой волны; T06 — установить, что действительно отправлено.</b></p><p class="mut">Пять контрольных произведений: «Снежинка» (1959), «Цветы» (1966), «Аврора» (1970), «Чаепитие» (1977), «Поющее дерево» (1978). Сроки не назначены без подтверждения.</p></div>';
+ out+='<div class="card"><h3>1. Подготовка документов и доказательств</h3><p class="mut">Отмечай завершённое. Названия задач всегда видны, редактирование — внутри раскрывающейся строки.</p>';
+ S.heritageTasks.forEach(x=>{
+  const label=String(x.t||'').trim()||HERITAGE_FOUNDATIONS.find(st=>'heritage-'+st.id===x.id)?.t||'Задача без названия — уточнить';
+  out+='<div class="qitem" style="padding:10px 0"><label style="display:flex;align-items:flex-start;gap:8px"><input type="checkbox" '+(x.done?'checked':'')+' onchange="updatePrivateRecord(\'heritage\',\''+safe(x.id)+'\',\'done\',this.checked?1:0)"><span style="'+(x.done?'text-decoration:line-through;opacity:.65':'')+'">'+safe(label)+'</span></label>';
+  out+='<details><summary class="mut" style="cursor:pointer;margin-top:8px">Срок и редактирование</summary><div class="frm"><input aria-label="Название задачи" value="'+safe(label)+'" onchange="updatePrivateRecord(\'heritage\',\''+safe(x.id)+'\',\'t\',this.value)"><input aria-label="Срок" type="date" value="'+safe(x.due||'')+'" onchange="updatePrivateRecord(\'heritage\',\''+safe(x.id)+'\',\'due\',this.value)"><button class="del" onclick="removePrivateRecord(\'heritage\',\''+safe(x.id)+'\')">✕</button></div></details></div>';
+ });
+ out+='<div class="frm"><input id="private_heritage" placeholder="Добавить своё действие"><input id="private_deadline" type="date" aria-label="Срок"><button class="add" onclick="addPrivateRecord(\'heritage\')">＋ Добавить задачу</button></div></div>';
  const stages=['1-я волна','2-я волна','После первичных ответов','После правового анализа'];
  for(const stage of stages){
   out+='<div class="card"><h3>📨 '+safe(stage)+'</h3>';
   HERITAGE_REQUESTS.filter(a=>a.stage===stage).forEach(a=>{
-   const v=S.heritageRequests[a.id]||{},status=v.status||'Не направлено';
-   const options=['Не направлено','Готово к отправке','Направлено','Ожидаю ответ','Получен ответ','Нужны уточнения','Закрыто'];
-   out+='<details style="margin:10px 0;border-bottom:1px solid #eee;padding-bottom:10px"><summary><b>'+safe(a.name)+'</b><span class="tag">'+safe(status)+'</span></summary><div class="mut" style="margin:7px 0">Что запросить: '+safe(a.purpose)+'</div><div class="mut" style="margin:7px 0">Приложить: '+safe(a.attachments)+'</div>';
+   const v=S.heritageRequests[a.id]||{},status=v.status||'Статус не подтверждён';
+   const options=['Статус не подтверждён','Не направлено','Готово к отправке','Направлено','Ожидаю ответ','Получен ответ','Нужны уточнения','Закрыто'];
+   out+='<details style="margin:10px 0;border-bottom:1px solid #eee;padding-bottom:10px"><summary style="cursor:pointer;line-height:1.55"><b>'+safe(a.name)+'</b> <span class="tag">'+safe(status)+'</span></summary><div class="mut" style="margin:7px 0">Что запросить: '+safe(a.purpose)+'</div><div class="mut" style="margin:7px 0">Приложить: '+safe(a.attachments)+'</div>';
    if(a.url)out+='<p><a class="btn g" href="'+safe(a.url)+'" target="_blank" rel="noopener noreferrer">↗ Проверить официальные контакты</a></p>';
    if(a.email)out+='<p class="mut">E-mail из пакета v4 (перепроверить): <b>'+safe(a.email)+'</b></p>';
    out+='<div class="frm"><label>Статус <select aria-label="Статус запроса" onchange="heritageRequestEdit(\''+safe(a.id)+'\',\'status\',this.value)">'+options.map(opt=>'<option '+(status===opt?'selected':'')+'>'+safe(opt)+'</option>').join('')+'</select></label><label>Дата отправки <input type="date" value="'+safe(v.sent||'')+'" onchange="heritageRequestEdit(\''+safe(a.id)+'\',\'sent\',this.value)"></label><label>Дата ответа <input type="date" value="'+safe(v.replyDate||'')+'" onchange="heritageRequestEdit(\''+safe(a.id)+'\',\'replyDate\',this.value)"></label></div><textarea aria-label="Входящий номер, архивные шифры, результат и следующее действие" placeholder="Входящий номер, что обнаружено, фонд/опись/дело, стоимость, замечания, следующий шаг" onchange="heritageRequestEdit(\''+safe(a.id)+'\',\'notes\',this.value)">'+safe(v.notes||'')+'</textarea></details>';
@@ -1328,7 +1349,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-pantry-recipes-v22';
+  const freshVersion='2026-12-02-heritage-status-v23';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
