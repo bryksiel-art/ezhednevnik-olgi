@@ -120,6 +120,24 @@ let S=load();
 function save(){localStorage.setItem(K,JSON.stringify(S))}
 S.savedLinks=(S.savedLinks&&typeof S.savedLinks==='object')?S.savedLinks:{};
 
+/* Remove only the three untouched, undated demo records. Never remove an
+   actual appointment with a date, time or user-entered notes. */
+function removeObsoleteAppointmentExamples(){
+ if(S.appointmentExamplesCleaned20261202)return;
+ const old=new Set(['Стоматолог — себе','Маникюр — записаться','Покраска волос — записаться']);
+ if(Array.isArray(S.docs)){
+  S.docs=S.docs.filter(x=>{
+   if(!old.has(String(x.t||'').trim()))return true;
+   if(x.date||x.time||String(x.sub||'').trim()||x.done||x.url||x.note||x.notes)return true;
+   return false;
+  });
+ }
+ S.appointmentExamplesCleaned20261202=true;
+ save();
+}
+removeObsoleteAppointmentExamples();
+
+
 const FAMILY_DATES_2026=[{"name":"Дима","date":"2000-11-19","type":"birthday"},{"name":"Максимус","date":"2000-11-28","type":"birthday"},{"name":"Фима","date":"2000-12-16","type":"birthday"},{"name":"Алексей Быстров","date":"2000-01-07","type":"birthday"},{"name":"Свадьба родителей","date":"2000-01-30","type":"anniversary"},{"name":"Брукс","date":"2000-03-12","type":"birthday"},{"name":"Алина Зайцева","date":"2000-03-12","type":"birthday"},{"name":"Ксюша","date":"2000-03-27","type":"birthday"},{"name":"Лена Шпилькова","date":"2000-03-27","type":"birthday"},{"name":"Папа","date":"2000-04-27","type":"birthday"},{"name":"Доченька Алёна","date":"2000-05-03","type":"birthday"},{"name":"Бабушка","date":"2000-05-16","type":"birthday"},{"name":"Дюша","date":"2000-05-24","type":"birthday"},{"name":"Мама","date":"2000-06-21","type":"birthday"},{"name":"Надя","date":"2000-06-26","type":"birthday"},{"name":"Деня","date":"2000-07-01","type":"birthday"},{"name":"Шляхтов Александр Степанович","date":"2000-07-02","type":"birthday"},{"name":"Игорь","date":"2000-07-24","type":"birthday"},{"name":"Саша Колосов","date":"2000-08-08","type":"birthday"},{"name":"Руслан Петров","date":"2000-08-13","type":"birthday"},{"name":"Света","date":"2000-08-16","type":"birthday"},{"name":"Летучев А.А.","date":"2000-08-26","type":"birthday"},{"name":"Оксана Соловьева","date":"2000-09-12","type":"birthday"},{"name":"Веня","date":"2000-09-20","type":"birthday"},{"name":"Катя","date":"2000-09-29","type":"birthday"},{"name":"Даша","date":"2000-10-09","type":"birthday"}];
 function seedFamilyDates2026(){
  if(S.familyDatesSeeded2026)return;
@@ -1231,7 +1249,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-social-links-only-v19';
+  const freshVersion='2026-12-02-clean-appointments-v20';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
