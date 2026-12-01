@@ -248,6 +248,13 @@ function agendaItemsFor(ds){
  (S.courtCases||[]).filter(x=>!x.done&&x.prepDue===ds).forEach(x=>add('📝','Дело '+x.name+': '+(x.prepare||'Подготовить документы'),'court','срок подготовки'));
 
  (S.heritageTasks||[]).filter(x=>!x.done&&x.due===ds).forEach(x=>add('📜',x.t,'heritage',''));
+ if(ds>='2026-11-30'&&ds<='2026-12-31'){
+    (S.advent||[]).slice(0,31).forEach((item,i)=>{
+      const day=i+1;if(!item||item.skipped)return;
+      if(adventDayDate(day)===ds&&!S.adventDone[i])add('🎁','Адвент Алёны: '+item.t,'fest','игра дома');
+      if(adventYesterday(day)===ds&&!(S.adventPrepDone||[])[i])add('🌙','Подготовить адвент на '+day+' декабря: '+item.t,'fest',adventPreparationText(day));
+    });
+  }
  const spouseDate=S.fam&&S.fam.spouse;
  if(spouseDate&&String(spouseDate).slice(5)===ds.slice(5)&&!rows.some(x=>x.section==='dr'&&/максимус|муж/i.test(x.title)))add('🎂','День рождения мужа','fest','ежегодно');
  return rows;
@@ -434,9 +441,20 @@ function vFest(){
  S.hs=Array.isArray(S.hs)?S.hs:HUSB.map(t=>({id:uid(),t:t,done:0}));
  S.hs.forEach((x,i)=>{out+='<div class="row'+(x.done?' done':'')+'"><input type="checkbox" '+(x.done?'checked':'')+' onchange="togHs('+i+')"><div class="txt"><input value="'+esc(x.t)+'" onchange="editHs('+i+',this.value)"></div><button class="del" onclick="delHs('+i+')">✕</button></div>'});
  out+='<div class="frm"><input type="text" id="hs_t" placeholder="Добавить пункт"><button class="add" onclick="addHs()">＋</button></div></div>';
- out+='<div class="card"><h3>🎁 Адвент-календарь для малышки (24 двери)</h3><div class="mut">Задания на каждый день перед Новым годом. Отметили — считается, что дверь открыта. Можно менять текст.</div>';
- S.advent.forEach((x,i)=>{out+='<div class="row'+(S.adventDone[i]?' done':'')+'"><input type="checkbox" '+(S.adventDone[i]?'checked':'')+' onchange="togAdv('+i+')"><div class="txt"><div class="tag">дверь '+(i+1)+'</div><input value="'+esc(x.t)+'" onchange="editAdv('+i+',this.value)"></div><button class="del" onclick="delAdv('+i+')">✕</button></div>'});
- out+='<div class="frm"><input type="text" id="ad_t" placeholder="Своя идея задания"><button class="add" onclick="addAdv()">＋</button></div><div class="mut">Прогресс: '+S.adventDone.filter(Boolean).length+' из '+S.advent.length+'</div></div>';
+ out+='<div class="card"><h3>🎁 Адвент Алёны · 1–31 декабря 2026</h3><p class="mut">31 домашнее приключение из родительской шпаргалки. В каждом задании — материалы, инструкция, отметка игры и отдельная отметка подготовки накануне.</p><div class="mut">Вечерние напоминания в приложении появляются после 18:00, пока ежедневник открыт. Подготовка также видна в календаре и недельном плане.</div>';
+ (S.advent||[]).forEach((x,i)=>{
+  if(i>=31){out+='<div class="row"><input type="checkbox" '+(S.adventDone[i]?'checked':'')+' onchange="togAdv('+i+')"><span>'+safe(x.t)+'</span></div>';return}
+  if(x.skipped)return;
+  const day=i+1,done=!!S.adventDone[i],prep=!!(S.adventPrepDone||[])[i],prepText=adventPreparationText(day);
+  out+='<details class="qitem"><summary><b>'+day+' декабря — '+safe(x.t)+'</b> '+(done?'✅':'')+'</summary>';
+  out+='<p><b>🎁 Подготовить:</b> '+(x.materials||[]).map(safe).join('; ')+'</p>';
+  if(ADVENT_EXTRA_PREP[day])out+='<p class="mut"><b>Важное накануне:</b> '+safe(ADVENT_EXTRA_PREP[day])+'</p>';
+  out+='<p><b>Как играть:</b> '+safe(x.guide||'')+'</p>';
+  out+='<label><input type="checkbox" '+(prep?'checked':'')+' onchange="toggleAdventPrep('+day+')"> Вечером '+safe(nice(adventYesterday(day)))+' подготовлено</label>';
+  out+='<div style="margin-top:8px"><label><input type="checkbox" '+(done?'checked':'')+' onchange="togAdv('+i+')"> Задание выполнено</label></div>';
+  out+='<div class="frm"><input aria-label="Изменить задание" value="'+safe(x.t)+'" onchange="editAdv('+i+',this.value)"></div></details>';
+ });
+ out+='<p class="mut">Заданий выполнено: '+S.adventDone.slice(0,31).filter(Boolean).length+' из 31. Материалы для подготовки указаны в каждом дне.</p></div>';
  return out}
 function togNy(i){S.ny[i].done=S.ny[i].done?0:1;save();render()}
 function editNy(i,v){S.ny[i].t=v;save()}
@@ -447,10 +465,64 @@ function togHs(i){S.hs[i].done=S.hs[i].done?0:1;save();render()}
 function editHs(i,v){S.hs[i].t=v;save()}
 function delHs(i){S.hs.splice(i,1);save();render()}
 function addHs(){const v=document.getElementById('hs_t').value.trim();if(!v)return;S.hs.push({id:uid(),t:v,done:0,userAdded:true});save();render()}
-function togAdv(i){S.adventDone[i]=!S.adventDone[i];save();render();if(S.adventDone.filter(Boolean).length==S.advent.length){confetti();toast('Адвент-календарь пройден! 🎄')}}
+function togAdv(i){S.adventDone[i]=!S.adventDone[i];save();render();if(S.adventDone.slice(0,31).filter(Boolean).length===31){confetti();toast('Адвент-календарь пройден! 🎄')}}
 function editAdv(i,v){S.advent[i].t=v;save()}
 function delAdv(i){S.advent.splice(i,1);S.adventDone.splice(i,1);save();render()}
 function addAdv(){const v=document.getElementById('ad_t').value.trim();if(!v)return;S.advent.push({id:uid(),t:v});save();render()}
+
+
+/* Exact parent-approved 31-day December 2026 Advent programme. Seed just once,
+   archive old 24 default entries and preserve user edits/checked flags thereafter. */
+const ADVENT_2026=[{"day":1,"title":"Наряди ёлочку!","materials":["Ёлку","Небьющиеся ёлочные игрушки","Гирлянду и корзинку для игрушек"],"guide":"предложите Алёне самостоятельно выбирать игрушки и места для них на нижних веточках. В конце вместе включите гирлянду и полюбуйтесь результатом.","prepBy":"родителям"},{"day":2,"title":"Замёрзшие сокровища","materials":["Крупную пластиковую игрушку","Контейнер для заморозки","Тёплую воду, ложку, тазик и полотенце"],"guide":"с вечера заморозьте игрушку в воде. Утром предложите Алёне поливать ледяную глыбу тёплой водой из ложечки, пока игрушка не освободится.","prepBy":"родителям"},{"day":3,"title":"Перепутанные носочки","materials":["5–6 пар разных носочков","Корзинку","Игрушечного или бумажного снеговика"],"guide":"перемешайте носочки. Скажите, что снеговик собирался на праздник, но перепутал все пары. Пусть Алёна поможет ему и выберет самые красивые носочки.","prepBy":"родителям"},{"day":4,"title":"Снежная буря","materials":["Прозрачную пластиковую ёмкость с крышкой","Воду","Крупные белые хлопья из бумаги"],"guide":"наполните ёмкость водой и добавьте бумажные хлопья. Плотно закройте крышку. Переворачивайте ёмкость и наблюдайте за снегопадом, пока бумага не размокла.","prepBy":"родителям"},{"day":5,"title":"Следы волшебства","materials":["8–10 вырезанных бумажных следов","Красивый конверт","Маленький сюрприз или письмо"],"guide":"до пробуждения Алёны разложите следы по квартире. Последний должен привести к конверту. Внутри можно оставить послание от Дедушки Мороза.","prepBy":"родителям"},{"day":6,"title":"Зайкина больница","materials":["Любимого Зайку","Игрушечный набор доктора","Одеяльце и чашечку"],"guide":"уложите Зайку в кроватку. Алёна становится доктором: осматривает пациента, слушает сердечко, укрывает его и угощает воображаемым чаем. Настоящие лекарства не используем.","prepBy":"родителям"},{"day":7,"title":"Волшебный рисунок","materials":["Белую плотную бумагу","Белый восковой мелок","Акварель, кисточку и воду"],"guide":"заранее нарисуйте белым мелком ёлочку, звёздочки или снежинки. Предложите Алёне закрасить лист акварелью. Тайное изображение проявится на цветном фоне.","prepBy":"родителям"},{"day":8,"title":"Новогодний ресторан","materials":["Игрушечную посуду","Игрушечные продукты","Салфетки и гостей-игрушек","Меню с картинками продуктов"],"guide":"Алёна — хозяйка ресторана. Мама и папа делают заказы от имени игрушек, а Алёна готовит блюда, накрывает стол и обслуживает гостей. ## **9–16 декабря**","prepBy":"родителям"},{"day":9,"title":"Снеговик потерял нос","materials":["Рисунок снеговика без носа","Бумажную морковку","Несколько смешных бумажных носиков"],"guide":"примеряйте снеговику разные носы: яблоко, банан, картошку и морковку. Пусть Алёна выберет подходящий и приклеит его.","prepBy":"родителям"},{"day":10,"title":"Волшебный мешочек","materials":["Непрозрачный тканевый мешочек","5 знакомых крупных игрушек разной формы"],"guide":"предложите Алёне опустить руку в мешочек и угадать предмет на ощупь. Затем поменяйтесь ролями: Алёна прячет игрушку, а мама угадывает.","prepBy":"родителям"},{"day":11,"title":"Подарочная фабрика","materials":["Упаковочную бумагу","Небольшие игрушки и коробочки","Скотч и широкие ленточки"],"guide":"упакуйте несколько игрушек вместе. Придумайте, кому предназначен каждый подарок. Алёна развозит их по комнатам на игрушечной машинке.","prepBy":"родителям"},{"day":12,"title":"Ночная библиотека","materials":["Одеяла и подушки","Светодиодный фонарик","Любимые книжки Алёны","Зайку"],"guide":"постройте уютное убежище. Внутри устройте необычную библиотеку. Алёна выбирает книжки, выдаёт их игрушкам и слушает сказку при свете фонарика.","prepBy":"родителям"},{"day":13,"title":"Ледяное море","materials":["Тазик с небольшим количеством воды","Крупные пластиковые фигурки морских обитателей","Плавающие пластиковые крышки или кусочки льда","Игрушечный кораблик"],"guide":"расселите игрушки на льдинках. Алёна становится капитаном спасательного корабля и перевозит животных на безопасный берег. Взрослый постоянно находится рядом.","prepBy":"родителям"},{"day":14,"title":"Салон красоты Снегурочки","materials":["Расчёску","Крупные бантики и резинки","Куклу с волосами","Небьющееся зеркало"],"guide":"устройте салон. Мама записывается на праздничную причёску, а Алёна становится мастером. Затем приходят куклы-клиенты.","prepBy":"родителям"},{"day":15,"title":"Таинственные звуки","materials":["Колокольчик","Бумагу","Деревянные ложки","Игрушечный музыкальный инструмент"],"guide":"спрячьте предметы за спиной или ширмой. Издавайте разные негромкие звуки, а Алёна пусть угадывает, что звучит. Потом она сама загадывает звуковые загадки.","prepBy":"родителям"},{"day":16,"title":"Пропавшие снежинки","materials":["7–10 крупных бумажных снежинок","Корзинку","Съёмные клеевые наклейки для окна"],"guide":"спрячьте снежинки в доступных местах. Алёна должна найти их все. Затем вместе украсьте окно найденными снежинками. ## **17–24 декабря**","prepBy":"родителям"},{"day":17,"title":"Волшебное зелье","materials":["Прозрачные пластиковые стаканчики","Воду и пищевые красители трёх основных цветов","Ложечки и поднос"],"guide":"смешивайте жёлтый с синим, красный с жёлтым, синий с красным. Пусть Алёна угадывает, какой цвет получится, и придумывает названия волшебным зельям. Смеси не предназначены для питья.","prepBy":"родителям"},{"day":18,"title":"Почта Дедушки Мороза","materials":["Картонную коробку с прорезью","Бумажные конверты","Цветные карандаши","Фотографии членов семьи для обозначения получателей"],"guide":"оформите почтовый ящик. Вместе нарисуйте письма маме, папе, бабушке и дедушке. Алёна становится почтальоном, сортирует и доставляет корреспонденцию.","prepBy":"родителям"},{"day":19,"title":"Побег снеговиков","materials":["6–8 бумажных снеговичков","Коробку, оформленную как зимний домик"],"guide":"разложите снеговичков по комнате. Пусть Алёна разыщет беглецов, посчитает их вместе с мамой и поселит всех в домике.","prepBy":"родителям"},{"day":20,"title":"Пряничная мастерская","materials":["Готовое печенье или испечённые пряники","Глазурь без сырых яиц","Ложечки и тарелочки"],"guide":"предложите Алёне нарисовать глазурью снеговика, ёлочку или смешную мордочку. Готовые пряники можно преподнести членам семьи.","prepBy":"родителям"},{"day":21,"title":"Новогодняя фотостудия","materials":["Любимые игрушки","Лоскутки ткани и игрушечные наряды","Новогодние украшения","Телефон для фотографирования"],"guide":"Алёна выбирает моделей, одевает их и создаёт праздничную сцену. Мама фотографирует под руководством маленького фотографа. В конце вместе выберите лучший кадр.","prepBy":"родителям"},{"day":22,"title":"Сказка оживает","materials":["Любимую сказку","Игрушки или бумажные фигурки героев","Ширму из ткани или картона"],"guide":"разыграйте «Репку», «Колобка» или «Курочку Рябу». Алёна сама распределяет роли и решает, кто выходит на сцену. Можно придумать совершенно другой финал.","prepBy":"родителям"},{"day":23,"title":"Мандариновая лаборатория","materials":["Мандарин","Палочку корицы","Хвойную веточку","Три небольшие ёмкости"],"guide":"познакомьте Алёну с новогодними ароматами. Затем пусть она угадывает их, не заглядывая в ёмкости. Взрослый держит материалы, не давая ребёнку пробовать корицу или хвою.","prepBy":"родителям"},{"day":24,"title":"Пещера сокровищ","materials":["Устойчивый стол и одеяло","Фонарик","Коробочку с крупными игрушечными сокровищами","Картинку-подсказку"],"guide":"превратите пространство под столом в тайную пещеру. Алёна исследует её с фонариком и находит сундук. Можно спрятать внутри ёлочную игрушку. ## **25–31 декабря**","prepBy":"родителям"},{"day":25,"title":"Новогодний боулинг","materials":["6 бумажных стаканчиков","Фломастеры","Мягкий мячик"],"guide":"нарисуйте на стаканчиках мордочки снеговиков. Расставьте их пирамидкой и сбивайте мячиком. Алёна самостоятельно восстанавливает пирамидку после каждого броска.","prepBy":"родителям"},{"day":26,"title":"Волшебный лифт","materials":["Картонную коробочку","Конструктор","Игрушечные фигурки"],"guide":"постройте многоэтажный домик. Коробочка станет кабиной лифта, которую Алёна перемещает рукой. Игрушки заказывают нужный этаж, а Алёна доставляет пассажиров.","prepBy":"родителям"},{"day":27,"title":"Таинственный магазин","materials":["Игрушки для продажи","Крупные бумажные денежки","Корзинку покупателя","Игрушечную кассу или коробочку"],"guide":"откройте магазин новогодних подарков. Алёна покупает подарки для Зайки, мамы и папы. Затем становится продавцом и обслуживает покупателей.","prepBy":"родителям"},{"day":28,"title":"Большое строительство","materials":["Конструктор и кубики","Игрушечные машинки и фигурки","Белую ткань для снега","Маленькую игрушечную ёлочку"],"guide":"создайте целый зимний город. Постройте дома, магазин, больницу, дороги и центральную площадь с ёлкой. Поселите в городе любимых игрушечных жителей.","prepBy":"родителям"},{"day":29,"title":"Зачарованное зеркало","materials":["Свободное место в комнате","Картинки сказочных персонажей","Весёлую музыку"],"guide":"встаньте напротив друг друга. Алёна показывает движения, а мама становится волшебным зеркалом и повторяет их. Потом поменяйтесь. Изображайте зайчика, снеговика, медведя и других героев.","prepBy":"родителям"},{"day":30,"title":"Секретная операция","materials":["Цветной картон","Карандаши и наклейки","Конверт для сюрприза"],"guide":"папа и Алёна тайно готовят подарок для мамы. Это может быть открытка с рисунком, праздничный танец или домашний концерт.","prepBy":"папе"},{"day":31,"title":"Последняя загадка года","materials":["4–5 карточек с картинками-подсказками","Небольшие конверты","Новогодний подарок или волшебный колокольчик","Финальное письмо от Дедушки Мороза"],"guide":"каждая картинка указывает на место следующей подсказки: кроватка, книжная полка, диван, игрушечный домик. Последняя подсказка ведёт к ёлочке и новогоднему сюрпризу.","prepBy":"родителям"}];
+const ADVENT_EXTRA_PREP={
+ 2:'Обязательно с вечера положить игрушку в контейнер с водой в морозилку.',
+ 5:'Вырезать бумажные следы, спрятать письмо в конверт и до пробуждения разложить маршрут.',
+ 7:'Накануне нарисовать невидимые рисунки белым восковым мелком.',
+ 8:'Заранее нарисовать или распечатать меню для игрушечного ресторана.',
+ 9:'Нарисовать и вырезать снеговика с несколькими бумажными носами.',
+ 16:'Вырезать крупные снежинки и подготовить места для поисков.',
+ 18:'Заранее сделать прорезь в коробке и подготовить конверты.',
+ 19:'Вырезать снеговиков и оформить коробку-домик.',
+ 20:'Если печёте пряники сами — испечь их заранее; глазурь без сырых яиц.',
+ 22:'Подготовить героев любимой сказки и безопасную ширму.',
+ 24:'Подготовить картинку-подсказку и спрятать игрушечные сокровища.',
+ 25:'Заранее нарисовать снеговичков на бумажных стаканчиках.',
+ 27:'Вырезать крупные бумажные деньги и подготовить кассу.',
+ 30:'Папе заранее собрать картон, наклейки, карандаши и конверт; сохранить сюрприз для мамы в тайне.',
+ 31:'Накануне нарисовать 4–5 карточек-подсказок, распределить по конвертам, спрятать подарок и письмо.'
+};
+function adventDayDate(day){return '2026-12-'+String(day).padStart(2,'0')}
+function adventYesterday(day){const d=new Date(2026,11,day-1,12);return iso(d)}
+function seedAdvent2026(){
+ if(S.advent2026Seeded)return;
+ if(Array.isArray(S.advent)&&S.advent.length){
+   S.adventBefore2026={entries:S.advent.map(x=>({...x})),done:Array.isArray(S.adventDone)?S.adventDone.slice():[]};
+ }
+ S.advent=ADVENT_2026.map(x=>({id:'advent2026-'+x.day,t:x.title,materials:x.materials,guide:x.guide,prepBy:x.prepBy,day:x.day}));
+ S.adventDone=Array(31).fill(false);
+ S.adventPrepDone=Array(31).fill(false);
+ S.advent2026Seeded=true;save();
+}
+seedAdvent2026();
+function toggleAdventPrep(day){
+ S.adventPrepDone=Array.isArray(S.adventPrepDone)?S.adventPrepDone:[];
+ S.adventPrepDone[day-1]=!S.adventPrepDone[day-1];save();render();
+}
+function adventPreparationText(day){
+ const a=(S.advent||[])[day-1];if(!a||a.skipped)return '';
+ const parts=[...(a.materials||[])];
+ const extra=ADVENT_EXTRA_PREP[day];
+ return parts.join('; ')+(extra?'. '+extra:'');
+}
+function adventHomePanel(){
+ const now=iso(new Date()),d=new Date(),dateNum=d.getFullYear()===2026&&d.getMonth()===11?d.getDate():0;
+ if(!dateNum||dateNum>31)return '';
+ const today=S.advent[dateNum-1],tomorrow=S.advent[dateNum],prepDone=(S.adventPrepDone||[])[dateNum];
+ let out='<div class="card"><h3>🎁 Адвент Алёны — '+dateNum+' декабря</h3>';
+ if(today&&!today.skipped)out+='<b>'+safe(today.t)+'</b><p class="mut">'+safe(today.guide||'')+'</p><button class="btn" onclick="go(\'fest\')">Открыть задания</button>';
+ if(tomorrow&&!tomorrow.skipped)out+='<div class="qitem"><b>🌙 Сегодня вечером подготовить к '+(dateNum+1)+' декабря:</b><p>'+safe(adventPreparationText(dateNum+1))+'</p><label><input type="checkbox" '+(prepDone?'checked':'')+' onchange="toggleAdventPrep('+(dateNum+1)+')"> Подготовлено</label></div>';
+ return out+'</div>';
+}
 
 /* ===== НЕДВИЖИМОСТЬ ===== */
 function vEstate(){let out='<div class="card"><h3>🏡 Поиск недвижимости</h3><div class="frm"><input type="text" id="es_t" placeholder="Вариант (ЖК, адрес)"><button class="add" onclick="addSimple(\'estate\',[\'es_t\'])">＋</button></div>';
@@ -569,6 +641,10 @@ function remind(){
   const nextDay=iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1));
   if(x.date===nextDay)notify('doc|eve|'+x.id,'Завтра в '+x.time+': '+x.t);
  });
+ if(now.getFullYear()===2026&&now.getMonth()===11&&now.getHours()>=18&&now.getDate()<=30){
+   const tomorrow=now.getDate()+1,entry=(S.advent||[])[tomorrow-1];
+   if(entry&&!entry.skipped&&!(S.adventPrepDone||[])[tomorrow-1])notify('advent|evening|'+tomorrow,'🌙 Адвент Алёны: на завтра («'+entry.t+'») подготовить: '+adventPreparationText(tomorrow));
+ }
  const spouse=spouseNext();
  if(spouse&&[7,3,1,0].includes(spouse.days))notify('spouse|'+spouse.days,spouse.days===0?'Сегодня день рождения супруга!':'До дня рождения супруга '+spouse.days+' дн.');
  S.dr.forEach(x=>{const b=nextBD(x.date);if(b&&[7,3,1,0].includes(b.days))notify('birthday|'+x.id+'|'+b.days,(x.type==='anniversary'?(b.days===0?'Сегодня годовщина: ':'Скоро годовщина: '):(b.days===0?'Сегодня ДР: ':'Скоро ДР: '))+x.name)});
@@ -1039,7 +1115,7 @@ function v6assistant(){const draft=S.v6.captureDraft,cat=['Все','Личное
  out+='<section class="v6pane"><h3>✨ Чем заняться прямо сейчас?</h3><p class="v6mut">Подбор из активных дел разных разделов. Оценка времени примерная. Нажми ✓, чтобы отметить дело выполненным в исходном разделе.</p><div class="v6field"><label>У меня есть <select id="v6available" onchange="v6filterTasks()">'+[5,10,15,20,25,30,40,60,90].map(m=>'<option value="'+m+'" '+((Number(S.v6.available)||20)===m?'selected':'')+'>'+m+' мин</option>').join('')+'</select></label><label>Направление <select id="v6focus" onchange="v6filterTasks()">'+['Все дела','Дом и семья','Мои проекты','Для себя'].map(c=>'<option '+(((S.v6.focus==='Все'||!S.v6.focus)?'Все дела':S.v6.focus)===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label><label><input id="v6future" type="checkbox" '+(S.v6.includeFuture?'checked':'')+' onchange="v6filterTasks()"> Показывать будущие дела</label></div><div id="v6suggestions"></div></section>';
  out+='<section class="v6pane"><h3>🎁 Автоматическая подготовка праздника</h3><p class="v6mut">Создай план по шаблону, проверь даты этапов, затем перенеси выбранные задачи в ежедневник. Ничего не добавляется без подтверждения.</p><div class="v6field"><select id="v6holidaytype"><option value="birthday">День рождения</option><option value="newyear">Новый год</option><option value="kindergarten">Праздник в садике</option><option value="custom">Другой праздник</option></select><input id="v6holidayname" type="text" placeholder="Кого или что празднуем?"><input id="v6holidaydate" type="date"><button class="v6btn primary" onclick="v6addHoliday()">Составить план</button></div>';
  S.v6.holidays.forEach(h=>{out+='<div class="v6draft"><div class="v6flex"><div><b>'+safe(h.name)+'</b><div class="v6mut">'+safe(nice(h.date))+' · '+safe(V6_HOLIDAY_TYPES[h.type]?.title||'Праздник')+'</div></div><button class="v6btn warn" onclick="v6holidayRemove(\''+h.id+'\')">Удалить</button></div>';h.tasks.forEach(t=>out+='<div class="v6line"><label><input type="checkbox" '+(t.include?'checked':'')+' onchange="v6holidayEdit(\''+h.id+'\',\''+t.id+'\',\'include\',this.checked)"> '+safe(t.t)+'</label><div class="v6mut">'+safe(nice(v6holidayDue(h.date,Number(t.offset))))+' ('+(Number(t.offset)<=0?Math.abs(Number(t.offset))+' дн. до праздника':'после')+')</div></div>');out+='<div class="v6field"><button class="v6btn primary" onclick="v6holidayPublish(\''+h.id+'\')">＋ Добавить выбранные этапы в задачи</button></div></div>'});return out+'</section>'}
-function v6home(){const initial=v5home();const suggestions=v6suggestedTasks().slice(0,3);const part='<div class="card"><h3>✨ Помощник дня</h3><p class="mut">Есть немного времени? Подберу актуальные дела из разных разделов.</p>'+(suggestions.length?suggestions.map(x=>'<div class="v6line">'+safe(x.title)+' <span class="v6mut">· около '+x.minutes+' мин</span></div>').join(''):'<p class="mut">Для текущих условий подбор пока пуст.</p>')+'<button class="v6btn" onclick="go(\'assistant\')">🎤 Голос и подбор дел</button></div>';return part+initial}
+function v6home(){const initial=v5home();const suggestions=v6suggestedTasks().slice(0,3);const part='<div class="card"><h3>✨ Помощник дня</h3><p class="mut">Есть немного времени? Подберу актуальные дела из разных разделов.</p>'+(suggestions.length?suggestions.map(x=>'<div class="v6line">'+safe(x.title)+' <span class="v6mut">· около '+x.minutes+' мин</span></div>').join(''):'<p class="mut">Для текущих условий подбор пока пуст.</p>')+'<button class="v6btn" onclick="go(\'assistant\')">🎤 Голос и подбор дел</button></div>';return adventHomePanel()+part+initial}
 
 /* Lightweight integrity check available locally; does not send private records anywhere. */
 function plannerIntegrity(){
@@ -1076,7 +1152,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-11-16-court-deadline-v9';
+  const freshVersion='2026-12-01-advent-31-v10';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
