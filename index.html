@@ -120,6 +120,18 @@ let S=load();
 function save(){localStorage.setItem(K,JSON.stringify(S))}
 S.savedLinks=(S.savedLinks&&typeof S.savedLinks==='object')?S.savedLinks:{};
 
+/* User-confirmed Mint Bird appointment. Add once without overwriting an
+   independently saved local booking. Specific service was not provided. */
+function seedMintBirdVisit20261226(){
+ if(S.mintBirdVisit20261226Seeded)return;
+ if(!Array.isArray(S.custom))S.custom=[];
+ const found=S.custom.some(x=>x.date==='2026-12-26'&&String(x.time||'').slice(0,5)==='10:00'&&/mint\s*bird/i.test(x.title||''));
+ if(!found)S.custom.push({id:'mint-bird-visit-20261226',title:'Запись — Mint Bird · Балашиха, ул. Колхозная, 6',date:'2026-12-26',time:'10:00'});
+ S.mintBirdVisit20261226Seeded=true;save();
+}
+seedMintBirdVisit20261226();
+
+
 /* Remove only the three untouched, undated demo records. Never remove an
    actual appointment with a date, time or user-entered notes. */
 function removeObsoleteAppointmentExamples(){
@@ -1249,7 +1261,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-clean-appointments-v20';
+  const freshVersion='2026-12-02-mint-bird-v21';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
