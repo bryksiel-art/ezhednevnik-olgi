@@ -300,7 +300,7 @@ function vHome(){
  if(!ev.length)out+='<div class="mut">Событий нет — день для своих дел 🙂</div>';
  ev.forEach(e=>{out+='<div class="digestline"><span class="ic">🎓</span><div><b>'+(e.time?e.time+(e.end?'–'+e.end:''):'весь день')+'</b> — '+e.n+(e.pl?'<div class="mut">'+e.pl+'</div>':'')+(e.note?'<div class="mut">'+e.note+'</div>':'')+'</div></div>'});
  out+='</div>';
- let dl=[];COURSES.forEach((c,i)=>{if(c.dl&&!c.completed&&!c.missed){const d=dLeft(c.dl);if(d>=0&&d<=10)dl.push({c:c,d:d})}});
+ let dl=[];COURSES.forEach((c,i)=>{if(c.dl&&courseOutcome(c)==='active'){const d=dLeft(c.dl);if(d>=0&&d<=10)dl.push({c:c,d:d})}});
  if(dl.length){out+='<div class="card"><h3>⏳ Дедлайны курсов</h3>';dl.forEach(x=>out+='<div class="digestline"><span class="ic">'+(x.d<=3?'🔴':'⏰')+'</span><div class="'+(x.d<=3?'warnline':'')+'">'+x.c.n+' — осталось '+x.d+' дн. (до '+nice(x.c.dl)+')</div></div>');out+='</div>'}
  const bds=S.dr.map((d,i)=>({i:i,n:d.name,d:nextBD(d.date)})).filter(x=>x.d&&x.d.days<=7).sort((a,b)=>a.d.days-b.d.days);
  if(bds.length){out+='<div class="card"><h3>🎂 Дни рождения и годовщины</h3>';bds.forEach(b=>out+='<div class="digestline"><span class="ic">'+(b.d.days==0?'🎉':'🎈')+'</span><div>'+b.n+' — '+(b.d.days==0?'<b>СЕГОДНЯ!</b>':'через '+b.d.days+' дн.')+'</div></div>');out+='</div>'}
@@ -837,16 +837,38 @@ function reconcileDialogBacklog20261116(){
  S.dialogBacklogReviewed20261116=true;S.projectBacklogTrimmed20261116=true;save();
 }
 if(!S.projectBacklogTrimmed20261116)reconcileDialogBacklog20261116();
-function vCourses(){let out='<div class="card"><h3>🎓 Мои курсы</h3><p class="mut">Каждый курс имеет свою кнопку перехода. Ссылки не дублируются.</p></div>';
- COURSES.forEach((c,ci)=>{if(c.o==='ТГУ'&& !COURSES.slice(0,ci).some(p=>p.o==='ТГУ'))out+='<div class="card"><h3>✅ ТГУ — документы исправлены</h3><p>Зачисление на все курсы ТГУ подтверждено. Замечания к ранее отклонённым документам исправлены.</p><p class="mut">Отправка подписанных оригиналов заказным письмом — отдельная задача, она остаётся открытой до подтверждения отправки.</p><p><a class="btn g" href="https://lk.flow-crm.study/" target="_blank" rel="noopener noreferrer">↗ Личный кабинет ТГУ</a></p></div>';if(c.completed||c.missed){out+='<div class="card"><h3>'+safe(c.n)+'</h3><div class="mut">'+safe(c.o)+'</div><div class="tag">'+(c.completed?'✅ Курс пройден':'⏭ Курс пропущен')+'</div></div>';return}if(!S.steps[c.n])S.steps[c.n]=c.s.map((_,si)=>c.o==='ТГУ'&&si===0?1:0);const progress=S.steps[c.n],done=progress.filter(Boolean).length;out+='<div class="card"><h3>'+safe(c.n)+'</h3>'+(c.completed?'<div class="tag" style="display:inline-block;margin:3px 0 7px;background:#e3f4e6;color:#265c34;font-weight:700">✅ Курс пройден</div>':c.missed?'<div class="tag" style="display:inline-block;margin:3px 0 7px;background:#fff0df;color:#94501b;font-weight:700">⏭ Курс пропущен</div>':c.o==='ТГУ'?'<div class="tag" style="display:inline-block;margin:3px 0 7px;background:#e3f4e6;color:#265c34;font-weight:700">✅ Зачислена</div>':'')+'<div class="mut">'+safe(c.o)+'</div>'+(c.n.startsWith('Креативный код:')?'<div class="mut">Занятия уже в календаре: 18.11, 25.11, 02.12, 09.12. Ссылку с персональным кодом сохрани в поле ниже — она будет храниться только в этом браузере.</div>':'')+(c.url&&c.o!=='ТГУ'?'<div style="margin:9px 0"><a class="btn g" href="'+safe(c.url)+'" target="_blank" rel="noopener noreferrer">↗ Открыть курс</a></div>':'')+(c.dl&&!c.completed&&!c.missed?'<div class="mut">'+(dLeft(c.dl)<0?'Срок прошёл':'До '+nice(c.dl))+'</div>':'')+(!c.url?linkEditor(linkKeyCourse(ci),'link_course_'+ci):'');if(!c.completed){out+='<div class="prog"><i style="width:'+(100*done/Math.max(1,c.s.length))+'%"></i></div><div class="mut">'+done+' из '+c.s.length+'</div>';
- c.s.forEach((st,si)=>out+='<div class="row"><input type="checkbox" '+(progress[si]?'checked':'')+' onchange="toggleSteps('+ci+','+si+')"><div class="txt"><input value="'+safe(st)+'" onchange="renStep('+ci+','+si+',this.value)"></div><button class="del" onclick="deleteStep('+ci+','+si+')">✕</button></div>');
- out+='<div class="frm"><input id="cs'+ci+'" placeholder="Новый шаг"><button class="add" onclick="addStep('+ci+')">＋</button></div>'}out+='</div>'});
- out+='<div class="card"><h3>🗓️ Расписание занятий и вебинаров</h3><p class="mut">Те же события, что в календаре. Изменения даты и времени в календаре сразу отражаются здесь.</p>';
+
+S.courseOutcomes=S.courseOutcomes&&typeof S.courseOutcomes==='object'&&!Array.isArray(S.courseOutcomes)?S.courseOutcomes:{};
+function courseOutcome(c){return S.courseOutcomes[c.n]||(c.completed?'completed':c.missed?'missed':'active')}
+function finishCourse(ci){
+ const c=COURSES[ci];if(!c)return;
+ S.courseOutcomes[c.n]='completed';save();render();toast('Курс отмечен как пройденный');
+}
+function courseCard(c,ci){
+ const status=courseOutcome(c),done=status==='completed';
+ let h='<div class="card"><h3>'+safe(c.n)+'</h3>';
+ if(done)return h+'<div class="tag">✅ Курс пройден</div></div>';
+ h+='<div class="mut">'+safe(c.o)+'</div>';
+ if(status==='missed')h+='<div class="tag">⏭ Курс пропущен</div>';
+ else if(c.o==='ТГУ')h+='<div class="tag">✅ Зачислена</div>';
+ if(c.dl&&status==='active')h+='<p class="mut">'+(dLeft(c.dl)<0?'Срок прошёл: ':'До ')+safe(nice(c.dl))+'</p>';
+ if(c.url&&c.o!=='ТГУ')h+='<p><a class="btn g" target="_blank" rel="noopener noreferrer" href="'+safe(c.url)+'">↗ Открыть курс</a></p>';
+ if(!c.url&&status==='active')h+=linkEditor(linkKeyCourse(ci),'link_course_'+ci);
+ return h+'<button class="btn g" onclick="finishCourse('+ci+')">✓ Курс пройден</button></div>';
+}
+function vCourses(){
+ let out='<div class="card"><h3>🎓 Мои курсы</h3><p class="mut">Отмечай завершение одной кнопкой. Модули и отдельные шаги не нужны.</p></div>';
+ COURSES.forEach((c,ci)=>{
+  if(c.o==='ТГУ'&&!COURSES.slice(0,ci).some(p=>p.o==='ТГУ'))out+='<div class="card"><h3>✅ ТГУ — документы исправлены</h3><p>Зачисление на все курсы ТГУ подтверждено. Отправка подписанных оригиналов остаётся отдельной задачей до подтверждения.</p><a class="btn g" href="https://lk.flow-crm.study/" target="_blank" rel="noopener noreferrer">↗ Личный кабинет ТГУ</a></div>';
+  out+=courseCard(c,ci);
+ });
+ out+='<div class="card"><h3>🗓️ Расписание занятий и вебинаров</h3><p class="mut">Предстоящие занятия из календаря. Напоминания о них также видны на главном экране.</p>';
  EVENTS.map((e,i)=>({e,i})).filter(({e})=>e[0]>=iso(new Date())&&(/онлайн|МТС Линк|лекц|вебинар|курс|экзамен|занятие/i.test(e[3]+' '+e[4])||eventCourseIndex(EVENTS.indexOf(e))>=0))
  .sort((a,b)=>(a.e[0]+a.e[1]).localeCompare(b.e[0]+b.e[1]))
  .forEach(({e,i})=>{out+='<div class="qitem"><b>'+safe(nice(e[0]))+' '+safe(e[1]||'')+' — '+safe(e[3])+'</b><div class="mut">'+safe(e[4]||'')+'</div>'+eventLinkEditor(i)+'</div>'});
- out+='</div>';return out;
+ return out+'</div>';
 }
+
 let selectedCalendarDay='';
 function pickDay(ds){selectedCalendarDay=ds;let out='<h3>'+safe(nice(ds))+'</h3>',count=0;
  EVENTS.forEach((e,i)=>{if(e[0]===ds){count++;out+='<div class="qitem"><b>🎓 '+safe(e[3])+'</b> <span class="mut">'+safe(e[4]||'')+'</span><div class="meta"><label>Дата <input type="date" value="'+safe(e[0])+'" onchange="setScheduledEvent('+i+',0,this.value)"></label><label>Начало <input type="time" value="'+safe(e[1])+'" onchange="setScheduledEvent('+i+',1,this.value)"></label><label>Конец <input type="time" value="'+safe(e[2])+'" onchange="setScheduledEvent('+i+',2,this.value)"></label></div><details class="mut"><summary>✏️ Изменить название или место</summary><input aria-label="Название" value="'+safe(e[3])+'" onchange="setScheduledEvent('+i+',3,this.value)"><input aria-label="Место" value="'+safe(e[4])+'" onchange="setScheduledEvent('+i+',4,this.value)"></details>'+eventLinkEditor(i)+'</div>'}});
@@ -1150,7 +1172,7 @@ function upcomingLearningEvents(days=7){
    if(!/(интенсив|вебинар|курс|заняти|конфа|конференц|лекци|семинар|форум|практик|экзамен|обучен|тренинг|мастер-класс)/i.test(e[3]+' '+e[4]))return false;
    if(/^(старт:)/i.test(e[3]))return false;
    const ci=eventCourseIndex(i);
-   return ci<0||(!COURSES[ci].completed&&!COURSES[ci].missed);
+   return ci<0||courseOutcome(COURSES[ci])==='active';
  }).sort((a,b)=>(a.e[0]+' '+a.e[1]).localeCompare(b.e[0]+' '+b.e[1]));
 }
 function learningReminderPanel(){
@@ -1201,7 +1223,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-01-lessons-reminders-v17';
+  const freshVersion='2026-12-02-courses-one-click-v18';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
