@@ -150,6 +150,7 @@ function confetti(){const e=['🎉','✨','🎊','💛'];for(let i=0;i<14;i++){c
 
 /* ===== ДАННЫЕ ИЗ ТАБЛИЦЫ ===== */
 const BASE_EVENTS=[
+['2026-12-29','18:00','19:00','Семеро козлят на Новогодний лад! — спектакль','ДК «Чайка», Балашиха, мкр. Ольгино, ул. Жилгородок, 4А','Билет приобретён; подробности места хранятся у владельца билета'],
 ['2026-11-03','21:30','23:00','Как ИИ меняет жизнь детей и как помочь','LFK, онлайн','Регистрация подтверждена'],
 ['2026-11-05','13:00','','Эфир Кирилла Пшинника: заработок на внедрении ИИ','онлайн','Регистрация не подтверждена'],
 ['2026-11-10','21:00','22:30','Умный старт! Первый смартфон и экранное время','LFK, онлайн',''],
@@ -1162,7 +1163,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-01-training-status-v12';
+  const freshVersion='2026-12-01-seven-goats-v13';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
