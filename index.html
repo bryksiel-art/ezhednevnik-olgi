@@ -295,7 +295,7 @@ function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
 }
 /* ===== TABS ===== */
-const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['buy','🛍','Покупки'],['food','🥦','Продукты'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['estate','🏡','Недвижимость'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['notes','📝','Заметки'],['settings','💾','Мои данные']];
+const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['food','🥦','Продукты'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['estate','🏡','Недвижимость'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['notes','📝','Заметки'],['settings','💾','Мои данные']];
 let cur='home';
 const PRIMARY=['home','week','assistant','inbox','cal'];
 function primaryButton(id,bottom=false){const t=TABS.find(x=>x[0]===id);if(!t)return'';return '<button class="'+(cur===id?'on':'')+'" aria-current="'+(cur===id?'page':'false')+'" onclick="go(\''+id+'\')"><span class="nav-icon">'+t[1]+'</span><span>'+({home:'День',inbox:'Записать',cal:'Календарь'}[id]||t[2])+'</span></button>'}
@@ -455,7 +455,7 @@ function vFood(){
   if(miss.length)out+='<button class="btn small" style="margin-top:4px" onclick="addMissing(\''+esc(r.n)+'\')">＋ докупить недостающее</button>';
   out+='</div>'});
  out+='</div>';return out}
-function addMissing(rn){const r=RECIPES.find(x=>x.n==rn);const have=S.groceries.map(x=>(x.t||'').toLowerCase());let added=0;r.i.forEach(x=>{if(!have.some(h=>h.includes(x)||x.includes(h))){S.groceries.push({id:uid(),done:0,t:x});added++}});save();render();toast('Добавила '+added+' продуктов в список')}
+function addMissing(rn){foodAddMissing(rn)}
 
 /* ===== ПОДАРКИ ===== */
 function vGift(){let out='<div class="card"><h3>🎁 Подарки</h3><div class="frm"><input type="text" id="gf_t" placeholder="Кому / что подарить"><button class="add" onclick="addSimple(\'gifts\',[\'gf_t\'])">＋</button></div>';
@@ -720,11 +720,73 @@ function taskHtml(x){const cats=['Личное','Малышка','Здоровь
 function vInbox(){const open=S.inbox.filter(x=>!x.done).sort(inboxSort);const done=S.inbox.filter(x=>x.done);const missed=open.filter(x=>x.due&&dLeft(x.due)<0).length;return `<div class="card"><h3>⚡ Записать мысль за несколько секунд</h3>${quickInbox()}<div class="section-hint">Сначала записывай, позже назначай дату, категорию и приоритет.</div></div><div class="card"><h3>📥 Мои задачи (${open.length})</h3>${missed?`<p class="section-hint">${missed} незавершённых дел с прошедшим сроком продолжают отображаться. <button class="mini" onclick="moveOverdueToToday()">↪ Все на сегодня</button></p>`:''}${open.length?open.map(taskHtml).join(''):'<div class="mut">Пока всё разобрано.</div>'}</div><details class="card"><summary>✅ Выполнено (${done.length})</summary>${done.map(taskHtml).join('')}</details>`}
 function exportData(){const payload={format:'olga-planner-backup-v4.2',exportedAt:new Date().toISOString(),state:S};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='ezhednevnik-olga-backup-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);toast('Резервная копия создана')}
 function importData(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result);const data=parsed.state||parsed;if(!Array.isArray(data.custom)||!Array.isArray(data.social)||!Array.isArray(data.docs))throw Error('Это не резервная копия ежедневника');if(!confirm('Заменить текущие данные данными из резервной копии? Перед этим рекомендуется экспортировать текущие.'))return;S=Object.assign(def(),data);S.inbox=Array.isArray(S.inbox)?S.inbox:[];S.routines=Array.isArray(S.routines)?S.routines:[];S.mealPlan=S.mealPlan&&typeof S.mealPlan==='object'&&!Array.isArray(S.mealPlan)?S.mealPlan:{};S.recipeCustom=Array.isArray(S.recipeCustom)?S.recipeCustom:[];save();render();toast('Данные восстановлены')}catch(e){alert('Не удалось импортировать файл: '+e.message)}};reader.readAsText(f)}
-function vFoodPlus(){const have=S.groceries.filter(x=>x.done).map(x=>(x.t||'').toLowerCase());const shopping=S.groceries.filter(x=>!x.done);const home=S.groceries.filter(x=>x.done);
- let out='<div class="card"><h3>🛒 Купить продукты</h3><div class="frm"><input type="text" id="gr_t" placeholder="Что купить и сколько"><button class="add" onclick="addSimple(\'groceries\',[\'gr_t\'])">＋</button></div><div class="section-hint">Отметь купленное галочкой — продукт переместится в запасы дома.</div>';
- shopping.forEach(x=>out+=rowHtml('groceries',S.groceries.indexOf(x),x,''));out+='</div><div class="card"><h3>🏠 Есть дома ('+home.length+')</h3>';
- home.forEach(x=>out+=rowHtml('groceries',S.groceries.indexOf(x),x,''));out+='</div><div class="card"><h3>🍳 Что можно приготовить</h3><div class="section-hint">Сопоставление примерное: проверяй количество и свежесть продуктов.</div>';
- RECIPES.map(r=>({r,matched:r.i.filter(i=>have.some(h=>h.includes(i)||i.includes(h)))})).sort((a,b)=>(b.matched.length/b.r.i.length)-(a.matched.length/a.r.i.length)).forEach(({r,matched})=>{const miss=r.i.filter(x=>!matched.includes(x));out+='<div class="qitem"><b>'+safe(r.n)+'</b> <span class="pill">'+(miss.length?'есть '+matched.length+'/'+r.i.length:'всё есть')+'</span><div class="section-hint">'+(miss.length?'Докупить: '+miss.join(', '):'Все основные ингредиенты отмечены дома')+'</div>'+(miss.length?'<button class="mini" onclick="addMissing(\''+safe(r.n)+'\')">＋ В список покупок</button>':'')+'</div>'});return out+'</div>'}
+
+const FOOD_ALIASES={
+ 'картошка':['картоф','картош'], 'курица':['куриц','курин'], 'морковь':['морков','морк'], 'лук':['лук','луков'],
+ 'яйца':['яйц','яйк','яйцо'], 'помидоры':['помидор','томат свеж'], 'огурцы':['огурц'],
+ 'яблоки':['яблок'], 'макароны':['макарон','паст'], 'вермишель':['вермишел'],
+ 'овсянка':['овсян','геркулес'], 'сметана':['сметан'],
+ 'кефир':['кефир'], 'творог':['творог'], 'молоко':['молок'], 'мука':['мук'],
+ 'сыр':['сыр'], 'рис':['рис'], 'гречка':['греч'], 'кабачок':['кабач'],
+ 'капуста':['капуст'], 'фарш':['фарш'], 'сосиски':['сосиск'], 'чеснок':['чеснок'],
+ 'мёд':['мёд','мед'], 'рыба':['рыб'], 'томатная паста':['томатная паст']
+};
+function foodNormal(v){return String(v||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').replace(/\s+/g,' ').trim()}
+function foodHas(home,ingredient){
+ const aliases=(FOOD_ALIASES[ingredient]||[ingredient]).map(foodNormal);
+ return home.some(item=>{
+  const normalized=foodNormal(item.t||item);
+  if(!normalized)return false;
+  return aliases.some(a=>normalized.split(' ').some(word=>word.startsWith(a)));
+ });
+}
+function foodRecipeMatches(r){
+ const home=(S.groceries||[]).filter(x=>x.done&&String(x.t||'').trim());
+ const matched=r.i.filter(x=>foodHas(home,x)),missing=r.i.filter(x=>!foodHas(home,x));
+ return {r,matched,missing,coverage:matched.length/Math.max(1,r.i.length)};
+}
+function pantryAdd(){
+ const raw=(document.getElementById('pantry_add')?.value||'').trim();
+ if(!raw){toast('Укажи продукт');return}
+ let added=0;
+ raw.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach(t=>{
+  const found=(S.groceries||[]).find(x=>foodNormal(x.t)===foodNormal(t));
+  if(found){if(!found.done){found.done=1;added++}}
+  else{S.groceries.push({id:uid(),t,done:1});added++}
+ });
+ save();render();toast(added?'Добавлено в «Есть дома»: '+added:'Продукты уже в запасах');
+}
+function foodAddMissing(name){
+ const r=v5recipes().find(x=>x.n===name);if(!r)return;
+ const missing=foodRecipeMatches(r).missing;
+ let count=0;
+ missing.forEach(t=>{
+  if(foodHas(S.groceries,t))return;
+  S.groceries.push({id:uid(),t,done:0});count++;
+ });
+ save();render();toast(count?'В список «Купить»: '+count:'Недостающие продукты уже записаны');
+}
+function vFoodPlus(){
+ const all=S.groceries||[],home=all.filter(x=>x.done),shopping=all.filter(x=>!x.done);
+ let out='<div class="card"><h3>🏠 Есть дома ('+home.length+')</h3><div class="mut">Запиши продукты, которые уже есть. Можно несколько через запятую. Они сразу попадут в домашние запасы, а не в покупки.</div>';
+ out+='<div class="frm"><input id="pantry_add" placeholder="Например: яйца, творог, молоко" aria-label="Добавить продукты дома"><button class="add" onclick="pantryAdd()">＋ Есть дома</button></div>';
+ home.forEach(x=>out+=rowHtml('groceries',all.indexOf(x),x,''));
+ if(!home.length)out+='<p class="mut">Запасы пока пусты — добавь продукты выше, чтобы появились персональные рекомендации.</p>';
+ out+='</div><div class="card"><h3>🛒 Докупить продукты ('+shopping.length+')</h3><div class="frm"><input id="gr_t" placeholder="Добавить в список покупок"><button class="add" onclick="addSimple(\'groceries\',[\'gr_t\'])">＋ Купить</button></div>';
+ shopping.forEach(x=>out+=rowHtml('groceries',all.indexOf(x),x,''));
+ if(!shopping.length)out+='<p class="mut">Пока ничего не нужно покупать.</p>';
+ out+='<p class="mut">Отметь купленный продукт — он переместится в «Есть дома».</p></div>';
+ out+='<div class="card"><h3>🍳 Что приготовить из продуктов дома</h3><p class="mut">Рецепты отсортированы по доле продуктов, которые уже есть. Количество и свежесть нужно проверять отдельно.</p>';
+ if(!home.length)out+='<p class="mut">Сначала заполни «Есть дома» — тогда покажу подходящие блюда и список недостающего.</p>';
+ else v5recipes().map(foodRecipeMatches).sort((a,b)=>b.coverage-a.coverage||a.missing.length-b.missing.length||a.r.n.localeCompare(b.r.n,'ru')).forEach(({r,matched,missing})=>{
+  const rn=JSON.stringify(r.n).replace(/"/g,'&quot;');
+  out+='<div class="qitem"><b>'+safe(r.n)+'</b> <span class="pill">'+(missing.length?'есть '+matched.length+' из '+r.i.length:'✅ всё основное есть')+'</span>';
+  out+='<div class="mut">Есть: '+(matched.length?matched.map(safe).join(', '):'совпадений пока нет')+'</div>';
+  if(missing.length)out+='<div class="mut"><b>Не хватает:</b> '+missing.map(safe).join(', ')+'</div><button class="mini" onclick="foodAddMissing('+rn+')">＋ Добавить недостающее в список</button>';
+  out+='</div>';
+ });
+ return out+'</div>';
+}
 function deleteCustom(id){S.custom=S.custom.filter(e=>e.id!==id);save();render()}
 /* ===== v4.2: прямые функции без обёрток над HTML ===== */
 function linkKeyCourse(i){return 'course:'+COURSES[i].n}
@@ -948,7 +1010,11 @@ function v5recipes(){return RECIPES.concat(S.recipeCustom)}
 function v5mealOptions(current){return '<option value="">— Не выбрано —</option>'+v5recipes().map(r=>'<option value="'+safe(r.n)+'" '+(current===r.n?'selected':'')+'>'+safe(r.n)+'</option>').join('')}
 function v5setMeal(ds,value){if(value)S.mealPlan[ds]=value;else delete S.mealPlan[ds];save();render()}
 function v5addRecipe(){const name=document.getElementById('v5recipeName').value.trim(),raw=document.getElementById('v5recipeIngredients').value.trim();if(!name||!raw){toast('Укажите название и ингредиенты через запятую');return}if(v5recipes().some(x=>x.n.toLowerCase()===name.toLowerCase())){toast('Рецепт с таким названием уже есть');return}S.recipeCustom.push({n:name,i:raw.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)});save();render();toast('Свой рецепт добавлен')}
-function v5missingIngredients(days){const home=S.groceries.filter(x=>x.done).map(x=>(x.t||'').toLowerCase());const already=S.groceries.filter(x=>!x.done).map(x=>(x.t||'').toLowerCase());const proposed=new Map();days.forEach(ds=>{const r=v5recipes().find(x=>x.n===S.mealPlan[ds]);if(!r)return;r.i.forEach(i=>{const ing=i.toLowerCase();if(!home.some(h=>h.includes(ing)||ing.includes(h))&&!already.some(h=>h.includes(ing)||ing.includes(h)))proposed.set(ing,ing)})});return [...proposed.values()]}
+function v5missingIngredients(days){
+ const home=S.groceries.filter(x=>x.done),already=S.groceries.filter(x=>!x.done),proposed=new Set();
+ days.forEach(ds=>{const r=v5recipes().find(x=>x.n===S.mealPlan[ds]);if(!r)return;r.i.forEach(i=>{if(!foodHas(home,i)&&!foodHas(already,i))proposed.add(i)})});
+ return [...proposed];
+}
 function v5addMealShopping(){const days=Array.from({length:7},(_,i)=>v5dayISO(i));const missing=v5missingIngredients(days);missing.forEach(t=>S.groceries.push({id:uid(),done:0,t}));save();render();toast('Добавлено продуктов: '+missing.length)}
 function v5week(){const days=Array.from({length:7},(_,i)=>v5dayISO(i));let out='<div class="card"><h3>🗓️ Ближайшие семь дней</h3><div class="v5hint">Здесь вместе видны встречи, врач, задачи, меню и повторяющиеся дела. Никаких придуманных записей — только сохранённые данные.</div></div><div class="v5week">';
  days.forEach(ds=>{const ev=EVENTS.map((e,i)=>({e,i})).filter(x=>x.e[0]===ds).map(({e,i})=>(e[1]||'')+' '+e[3]);const extras=agendaItemsFor(ds);out+='<div class="v5day"><b>'+safe(v5dayOfWeek(ds))+' · '+safe(nice(ds))+'</b>';
@@ -1261,7 +1327,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-mint-bird-v21';
+  const freshVersion='2026-12-02-pantry-recipes-v22';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
