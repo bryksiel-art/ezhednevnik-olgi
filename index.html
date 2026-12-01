@@ -190,7 +190,7 @@ function setScheduledEvent(i,field,val){
 
 
 const COURSES=[
-{n:'Как предотвратить насилие, травлю и кибербуллинг в школе — базовый',o:'EduHub',url:'https://start.eduhub.pro/course/view.php?id=12',dl:'2026-12-04',c:'9 ак. ч, после завершения',s:['Модуль 1','Модуль 2','Модуль 3','Модуль 4','Финальный тест']},
+{n:'Как предотвратить насилие, травлю и кибербуллинг в школе — базовый',o:'EduHub',url:'https://start.eduhub.pro/course/view.php?id=12',dl:'2026-12-04',completed:true,c:'9 ак. ч, после завершения',s:['Модуль 1','Модуль 2','Модуль 3','Модуль 4','Финальный тест']},
 {n:'Что нужно знать о подростках. Курс для родителей — базовый',o:'EduHub',url:'https://start.eduhub.pro/course/view.php?id=14',dl:'2026-12-04',c:'9 ак. ч, после завершения',s:['Модуль 1','Модуль 2','Модуль 3','Модуль 4','Финальный тест']},
 {n:'Продвижение в социальных сетях',o:'Техноград / МТС Линк',url:'https://my.mts-link.ru/course-info/2097617',dl:'2026-12-14',completed:true,c:'после уроков и тестов, 3–4 недели на почту',s:['Модуль 1: продвижение','Модуль 2: контент','Модуль 3: партнёры','Модуль 4: таргет','Модуль 5: аналитика','Тесты']},
 {n:'Нейросети и личный бренд: от распаковки к развитию',o:'Техноград / МТС Линк',url:'https://my.mts-link.ru/course-info/2300061',dl:'2026-11-29',completed:true,c:'активное участие + уроки и тесты',s:['Урок 1','Урок 2','Урок 3','Урок 4','Урок 5','Участие в чате']},
@@ -1163,7 +1163,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-01-seven-goats-v13';
+  const freshVersion='2026-12-01-eduhub-completed-v14';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
