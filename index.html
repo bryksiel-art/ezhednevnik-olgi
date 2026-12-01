@@ -779,26 +779,46 @@ function foodAddMissing(name){
  });
  save();render();toast(count?'В список «Купить»: '+count:'Недостающие продукты уже записаны');
 }
+
+function recipeRecommendationScores(){
+ const home=S.groceries.filter(x=>x.done&&String(x.t||'').trim());
+ return v5recipes().map(r=>{
+  const matched=(r.i||[]).filter(i=>foodHas(home,i));
+  const missing=(r.i||[]).filter(i=>!foodHas(home,i));
+  return {r,matched,missing,coverage:matched.length/Math.max(1,(r.i||[]).length)}
+ }).filter(x=>x.matched.length>=2)
+ .sort((a,b)=>b.matched.length-a.matched.length||a.missing.length-b.missing.length||a.r.n.localeCompare(b.r.n,'ru'));
+}
 function vFoodPlus(){
  const all=S.groceries||[],home=all.filter(x=>x.done),shopping=all.filter(x=>!x.done);
- let out='<div class="card"><h3>🏠 Есть дома ('+home.length+')</h3><div class="mut">Запиши продукты, которые уже есть. Можно несколько через запятую. Они сразу попадут в домашние запасы, а не в покупки.</div>';
- out+='<div class="frm"><input id="pantry_add" placeholder="Например: яйца, творог, молоко" aria-label="Добавить продукты дома"><button class="add" onclick="pantryAdd()">＋ Есть дома</button></div>';
+ let out='<div class="card"><h3>🥬 Что приготовить из того, что есть дома?</h3><p class="mut">Впиши продукты через запятую. Подберу блюда из библиотеки рецептов, предложу, что докупить, и покажу пошаговое приготовление. Меню по дням составлять не нужно.</p>';
+ out+='<div class="frm"><input id="pantry_add" placeholder="Например: капуста, лук, морковь, фарш" aria-label="Что есть дома"><button class="add" onclick="pantryAdd()">＋ Добавить дома</button></div>';
+ out+='<h3>🏠 Есть дома ('+home.length+')</h3>';
  home.forEach(x=>out+=rowHtml('groceries',all.indexOf(x),x,''));
- if(!home.length)out+='<p class="mut">Запасы пока пусты — добавь продукты выше, чтобы появились персональные рекомендации.</p>';
- out+='</div><div class="card"><h3>🛒 Докупить продукты ('+shopping.length+')</h3><div class="frm"><input id="gr_t" placeholder="Добавить в список покупок"><button class="add" onclick="addSimple(\'groceries\',[\'gr_t\'])">＋ Купить</button></div>';
- shopping.forEach(x=>out+=rowHtml('groceries',all.indexOf(x),x,''));
- if(!shopping.length)out+='<p class="mut">Пока ничего не нужно покупать.</p>';
- out+='<p class="mut">Отметь купленный продукт — он переместится в «Есть дома».</p></div>';
- out+='<div class="card"><h3>🍳 Что приготовить из продуктов дома</h3><p class="mut">Рецепты отсортированы по доле продуктов, которые уже есть. Количество и свежесть нужно проверять отдельно.</p>';
- if(!home.length)out+='<p class="mut">Сначала заполни «Есть дома» — тогда покажу подходящие блюда и список недостающего.</p>';
- else v5recipes().map(foodRecipeMatches).sort((a,b)=>b.coverage-a.coverage||a.missing.length-b.missing.length||a.r.n.localeCompare(b.r.n,'ru')).forEach(({r,matched,missing})=>{
-  const rn=JSON.stringify(r.n).replace(/"/g,'&quot;');
-  out+='<div class="qitem"><b>'+safe(r.n)+'</b> <span class="pill">'+(missing.length?'есть '+matched.length+' из '+r.i.length:'✅ всё основное есть')+'</span>';
-  out+='<div class="mut">Есть: '+(matched.length?matched.map(safe).join(', '):'совпадений пока нет')+'</div>';
-  if(missing.length)out+='<div class="mut"><b>Не хватает:</b> '+missing.map(safe).join(', ')+'</div><button class="mini" onclick="foodAddMissing('+rn+')">＋ Добавить недостающее в список</button>';
+ if(!home.length)out+='<p class="mut">Пока пусто. Заполни продукты, чтобы получить блюда и список недостающего.</p>';
+ out+='</div>';
+ if(home.length){
+  const suggestions=recipeRecommendationScores();
+  out+='<div class="card"><h3>🍳 Предлагаю приготовить</h3>';
+  if(!suggestions.length)out+='<p class="mut">Совпадений пока мало. Добавь ещё продукты или используй собственный рецепт.</p>';
+  suggestions.slice(0,12).forEach(({r,matched,missing})=>{
+   const rn=JSON.stringify(r.n).replace(/"/g,'&quot;');
+   out+='<details class="qitem" '+(!missing.length?'open':'')+'><summary><b>'+safe(r.n)+'</b> · '+matched.length+' из '+(r.i||[]).length+' продуктов</summary>';
+   out+='<p class="mut"><b>У тебя есть:</b> '+matched.map(safe).join(', ')+'</p>';
+   if(missing.length)out+='<p><b>Докупить:</b> '+missing.map(safe).join(', ')+'</p><button class="mini" onclick="foodAddMissing('+rn+')">＋ Добавить недостающее в список</button>';
+   else out+='<p><b>Основные продукты уже есть дома.</b></p>';
+   if(r.qty?.length)out+='<p><b>Ингредиенты и количество:</b></p><ul>'+r.qty.map(q=>'<li>'+safe(q)+'</li>').join('')+'</ul>';
+   if(r.steps?.length)out+='<p><b>Как приготовить:</b></p><ol>'+r.steps.map(t=>'<li>'+safe(t)+'</li>').join('')+'</ol>';
+   else out+='<p class="mut">Собственный рецепт без сохранённой инструкции.</p>';
+   out+='</details>';
+  });
   out+='</div>';
- });
- return out+'</div>';
+ }
+ out+='<div class="card"><h3>🛒 Список недостающих продуктов ('+shopping.length+')</h3><div class="frm"><input id="gr_t" placeholder="Добавить продукт вручную"><button class="add" onclick="addSimple(\'groceries\',[\'gr_t\'])">＋ Добавить</button></div>';
+ shopping.forEach(x=>out+=rowHtml('groceries',all.indexOf(x),x,''));
+ if(!shopping.length)out+='<p class="mut">Список пуст. Выбери блюдо выше и добавь недостающие ингредиенты.</p>';
+ out+='<p class="mut">Купила продукт — поставь галочку, он перейдёт в «Есть дома».</p></div>';
+ return out;
 }
 function deleteCustom(id){S.custom=S.custom.filter(e=>e.id!==id);save();render()}
 /* ===== v4.2: прямые функции без обёрток над HTML ===== */
