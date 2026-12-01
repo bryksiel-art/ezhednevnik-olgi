@@ -940,8 +940,16 @@ function v5routines(){const today=iso(new Date()),due=v5routinesFor(today);let o
  out+='<label><input type="checkbox" '+(r.active?'checked':'')+' onchange="v5updateRoutine(\''+r.id+'\',\'active\',this.checked)"> Вкл.</label><button class="mini" onclick="v5deleteRoutine(\''+r.id+'\')">✕</button></div></div>'});return out+'</div>';
 }
 function v5setSocial(id,field,value){const x=S.social.find(x=>String(x.id)===String(id));if(!x)return;x[field]=value;if(field==='status')x.done=value==='Опубликовано'?1:0;if(field==='done')x.status=value?'Опубликовано':'Идея';save();render()}
-function v5social(){const nets=['Академия семьи','Детская Афиша Железнодорожного','Мама-юрист. Дети в праве'];let out='<div class="card"><h3>📣 Редакторский календарь</h3><p class="v5hint">Идея → подготовка → готово → опубликовано. Дата публикации показывает работу в недельном плане, а ссылка ведёт к готовому материалу.</p></div>';
- nets.forEach(net=>{const items=S.social.filter(x=>x.net===net);out+='<div class="card"><h3>'+safe(net)+' · '+items.filter(x=>!x.done&&!isExampleItem('social',x)).length+' в работе · '+items.filter(x=>isExampleItem('social',x)).length+' идей</h3>';items.forEach(x=>{const status=x.status||(x.done?'Опубликовано':'Идея');out+='<div class="v5cardline"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" '+(x.done?'checked':'')+' onchange="v5setSocial(\''+x.id+'\',\'done\',this.checked?1:0)"><b>'+safe(x.t)+'</b></label><div class="v5field"><select aria-label="Статус" onchange="v5setSocial(\''+x.id+'\',\'status\',this.value)">'+['Идея','В работе','Готово','Опубликовано'].map(t=>'<option '+(status===t?'selected':'')+'>'+t+'</option>').join('')+'</select><input aria-label="Дата публикации" type="date" value="'+safe(x.publishDate||'')+'" onchange="v5setSocial(\''+x.id+'\',\'publishDate\',this.value)"><button class="mini" onclick="v5setSocial(\''+x.id+'\',\'status\',\'Опубликовано\');v5setSocial(\''+x.id+'\',\'done\',1)">✓ Опубликовано</button></div><div class="v5field"><input aria-label="Ссылка на материал" placeholder="https:// ссылка на материал" value="'+safe(x.url||'')+'" onchange="v5setSocial(\''+x.id+'\',\'url\',this.value)">'+(normalizeLink(x.url||'')?'<a target="_blank" rel="noopener noreferrer" class="btn" href="'+safe(normalizeLink(x.url))+'">↗ Открыть</a>':'')+'</div></div>'});out+='<div class="v5field"><input id="v5new_'+nets.indexOf(net)+'" placeholder="Новая публикация"><button class="btn" onclick="v5addSocial('+nets.indexOf(net)+')">＋</button></div></div>'});return out;
+function v5social(){
+ const communities=[
+  ['Мама — юрист. Дети в праве.','https://vk.ru/mama_yurist_deti'],
+  ['Академия семьи','https://vk.ru/academy_family_zhd'],
+  ['Детская афиша Железнодорожного','https://vk.ru/deti_afisha_zheldor'],
+  ['БАНКРОЛОТ','https://vk.ru/club243617806']
+ ];
+ return '<div class="card"><h3>📣 Мои сообщества</h3>'+communities.map(([name,url])=>
+  '<div class="v5cardline"><b>'+safe(name)+'</b><p style="margin:7px 0 0"><a class="btn g" href="'+safe(url)+'" target="_blank" rel="noopener noreferrer">↗ Открыть сообщество ВК</a></p></div>'
+ ).join('')+'</div>';
 }
 function v5addSocial(idx){const nets=['Академия семьи','Детская Афиша Железнодорожного','Мама-юрист. Дети в праве'],el=document.getElementById('v5new_'+idx);if(!el||!el.value.trim())return;S.social.push({id:uid(),net:nets[idx],t:el.value.trim(),done:0,status:'Идея',publishDate:'',url:''});save();render()}
 function v5setOrder(id,field,value){const x=S.orders.find(x=>String(x.id)===String(id));if(!x)return;if(field==='url'&&value.trim()&&normalizeLink(value)===null){toast('Нужна ссылка с https://');return}x[field]=value;if(field==='st')x.done=value==='Получено'?1:0;if(field==='done'&&value)x.st='Получено';if(field==='done'&&!value&&x.st==='Получено')x.st='Заказано';save();render()}
@@ -1223,7 +1231,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-courses-one-click-v18';
+  const freshVersion='2026-12-02-social-links-only-v19';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
