@@ -234,19 +234,7 @@ const COURSES=[
 {n:'Арт-менеджмент: концепция и запуск проекта',o:'ТГУ',url:'https://lk.flow-crm.study/',dl:'',c:'',s:['Зачисление подтверждено','Модуль 1','Модуль 2','Модуль 3']},
 {n:'Маркетинг для стартапа: от исследований до клиентов',o:'ТГУ',url:'https://lk.flow-crm.study/',dl:'',c:'',s:['Зачисление подтверждено','Модуль 1','Модуль 2','Модуль 3']}];
 
-const RECIPES=[
-{n:'Курица с картошкой в духовке (малышка ест со сметаной)',i:['курица','картошка','сметана','чеснок']},
-{n:'Куриный суп с вермишелью',i:['курица','картошка','морковь','лук','вермишель']},
-{n:'Плов на скорую руку',i:['рис','курица','морковь','лук']},
-{n:'Паста с сыром и помидорами',i:['макароны','сыр','помидоры','чеснок']},
-{n:'Оладьи из кабачков',i:['кабачок','яйца','мука','сметана']},
-{n:'Сырники',i:['творог','яйца','мука','сметана']},
-{n:'Овсяная каша с яблоком',i:['овсянка','яблоки','молоко','мёд']},
-{n:'Тушёная капуста с сосисками',i:['капуста','сосиски','лук','томатная паста']},
-{n:'Гречка с овощами и котлетой',i:['гречка','лук','морковь','фарш']},
-{n:'Запечённая рыба с овощами',i:['рыба','картошка','морковь','сметана']},
-{n:'Салат с курицей и огурцами',i:['курица','сыр','огурцы','сметана']},
-{n:'Блины на кефире',i:['мука','яйца','кефир','молоко']}];
+const RECIPES=[{"n":"Ленивые голубцы без риса","i":["капуста","лук","морковь","фарш","томатная паста"],"qty":["Капуста — 500 г","Лук — 1 шт.","Морковь — 1 шт.","Фарш — 400 г","Томатная паста — 2 ст. л.","Вода — 150–200 мл","Масло и соль по вкусу"],"steps":["Нашинкуй капусту, мелко нарежь лук, натри морковь.","Слегка обжарь лук и морковь, добавь фарш и разбей комочки.","Добавь капусту, томатную пасту и воду.","Туши под крышкой 25–35 минут до мягкости овощей и полной готовности мяса."]},{"n":"Ленивые голубцы с рисом","i":["капуста","лук","морковь","фарш","томатная паста","рис"],"qty":["Капуста — 450 г","Фарш — 400 г","Лук — 1 шт.","Морковь — 1 шт.","Рис сухой — 80 г","Томатная паста — 2 ст. л.","Вода — 300 мл"],"steps":["Рис промой и отвари до полуготовности.","Капусту мелко нарежь, морковь натри, лук измельчи.","Соедини фарш, рис и капусту, сформируй небольшие котлеты.","Выложи овощи и котлеты в форму, залей томатной пастой, разведённой водой.","Накрой фольгой и готовь при 180 °C около 35–45 минут до полной готовности фарша и риса."]},{"n":"Тушёная капуста с фаршем","i":["капуста","лук","морковь","фарш"],"qty":["Капуста — 500 г","Фарш — 300 г","Лук — 1 шт.","Морковь — 1 шт.","Вода — 100 мл"],"steps":["Нарежь лук, морковь и капусту.","Припускай лук и морковь 5 минут, добавь фарш и перемешай.","Добавь капусту и воду, туши под крышкой 25–30 минут до готовности мяса."]},{"n":"Овощной суп с фрикадельками","i":["фарш","картошка","морковь","лук"],"qty":["Фарш — 300 г","Картофель — 3 шт.","Морковь — 1 шт.","Лук — 1 шт.","Вода — 1,5 л"],"steps":["Вскипяти воду, добавь нарезанный картофель.","Сформируй фрикадельки из фарша, добавь в суп.","Добавь морковь и лук, вари около 20–25 минут до готовности мяса и картофеля."]},{"n":"Гречка с овощами и фаршем","i":["гречка","лук","морковь","фарш"],"qty":["Гречка — 200 г","Фарш — 300 г","Лук — 1 шт.","Морковь — 1 шт.","Вода — 400 мл"],"steps":["Измельчи овощи, слегка припусти в сковороде.","Добавь фарш и обжарь, разбивая комочки.","Добавь промытую гречку и воду.","Туши под крышкой 20–25 минут до полной готовности."]},{"n":"Куриный суп с вермишелью","i":["курица","картошка","морковь","лук","вермишель"],"qty":["Курица — 300 г","Картофель — 2 шт.","Морковь — 1 шт.","Лук — 1 шт.","Вермишель — 50 г","Вода — 1,5 л"],"steps":["Отвари курицу почти до готовности.","Добавь картофель, лук и морковь.","За 5–7 минут до окончания варки добавь вермишель.","Убедись, что курица приготовилась полностью."]},{"n":"Паста с сыром и помидорами","i":["макароны","сыр","помидоры","чеснок"],"qty":["Макароны — 200 г","Помидоры — 2 шт.","Сыр — 80 г","Чеснок — 1 зубчик"],"steps":["Отвари макароны.","Помидоры потуши с чесноком 5–7 минут.","Смешай с макаронами и посыпь сыром."]},{"n":"Оладьи из кабачков","i":["кабачок","яйца","мука","сметана"],"qty":["Кабачок — 1 шт.","Яйцо — 1 шт.","Мука — 3 ст. л.","Сметана для подачи"],"steps":["Натри кабачок, отожми сок.","Добавь яйцо и муку, перемешай.","Жарь небольшими порциями до полной готовности с обеих сторон."]},{"n":"Сырники","i":["творог","яйца","мука","сметана"],"qty":["Творог — 400 г","Яйцо — 1 шт.","Мука — 3–4 ст. л.","Сметана для подачи"],"steps":["Смешай творог с яйцом и мукой.","Сформируй сырники.","Готовь на сковороде с двух сторон до готовности."]},{"n":"Курица с картошкой в духовке","i":["курица","картошка","сметана","чеснок"],"qty":["Курица — 500 г","Картофель — 600 г","Сметана — 2 ст. л.","Чеснок — 1 зубчик"],"steps":["Нарежь картофель, смешай со сметаной и чесноком.","Добавь курицу и переложи в форму.","Запекай при 190 °C около 40–55 минут до полной готовности курицы и картофеля."]},{"n":"Плов с курицей","i":["рис","курица","морковь","лук"],"qty":["Рис — 200 г","Курица — 350 г","Морковь — 1 шт.","Лук — 1 шт.","Вода — 400 мл"],"steps":["Нарежь курицу и овощи.","Припускай курицу с луком и морковью.","Добавь рис и воду, готовь под крышкой около 25 минут до готовности."]},{"n":"Салат с курицей и огурцами","i":["курица","сыр","огурцы","сметана"],"qty":["Готовое куриное филе — 250 г","Огурцы — 2 шт.","Сыр — 70 г","Сметана — 2 ст. л."],"steps":["Курицу полностью приготовь и охлади.","Нарежь филе и огурцы, натри сыр.","Перемешай со сметаной."]}];
 
 const ADVENT=['Раскрасить зимнюю картинку','Слепить снеговика из пластилина','Наклеить снежинки на окно','Прочитать зимнюю сказку перед сном','Посмотреть мультик про зиму','Сделать открытку для бабушки','Украсить комнату гирляндой','Сделать кормушку для птиц','Вырезать снежинку вместе','Поиграть с тестом для лепки','Нарисовать Деда Мороза','Устроить домашний пикник на пледе','Сделать гирлянду из цветной бумаги','Посчитать снежинки на прогулке','Испечь печенье вместе','Нарядить ёлку','Написать письмо Деду Морозу','Устроить день пижамы и мультиков','Сделать ёлочную игрушку своими руками','Спеть новогоднюю песенку и снять видео','Фотосессия в новогодних нарядах','Собрать мешок подарков для родных','Оставить печенье и молоко Деду Морозу','Последняя дверь — встречаем праздник! 🎄'];
 
@@ -295,7 +283,7 @@ function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
 }
 /* ===== TABS ===== */
-const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['food','🥦','Продукты'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['estate','🏡','Недвижимость'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['notes','📝','Заметки'],['settings','💾','Мои данные']];
+const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['food','🥦','Продукты'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
 let cur='home';
 const PRIMARY=['home','week','assistant','inbox','cal'];
 function primaryButton(id,bottom=false){const t=TABS.find(x=>x[0]===id);if(!t)return'';return '<button class="'+(cur===id?'on':'')+'" aria-current="'+(cur===id?'page':'false')+'" onclick="go(\''+id+'\')"><span class="nav-icon">'+t[1]+'</span><span>'+({home:'День',inbox:'Записать',cal:'Календарь'}[id]||t[2])+'</span></button>'}
@@ -1041,11 +1029,18 @@ function v5missingIngredients(days){
  return [...proposed];
 }
 function v5addMealShopping(){const days=Array.from({length:7},(_,i)=>v5dayISO(i));const missing=v5missingIngredients(days);missing.forEach(t=>S.groceries.push({id:uid(),done:0,t}));save();render();toast('Добавлено продуктов: '+missing.length)}
-function v5week(){const days=Array.from({length:7},(_,i)=>v5dayISO(i));let out='<div class="card"><h3>🗓️ Ближайшие семь дней</h3><div class="v5hint">Здесь вместе видны встречи, врач, задачи, меню и повторяющиеся дела. Никаких придуманных записей — только сохранённые данные.</div></div><div class="v5week">';
- days.forEach(ds=>{const ev=EVENTS.map((e,i)=>({e,i})).filter(x=>x.e[0]===ds).map(({e,i})=>(e[1]||'')+' '+e[3]);const extras=agendaItemsFor(ds);out+='<div class="v5day"><b>'+safe(v5dayOfWeek(ds))+' · '+safe(nice(ds))+'</b>';
- ev.forEach(x=>out+='<div class="v5cardline">📅 '+safe(x)+'</div>');extras.forEach(x=>out+='<div class="v5cardline">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+'</div>');EVENTS.forEach((e,i)=>{if(e[0]===ds&&resolvedEventLink(i))out+='<div style="margin:6px 0">'+eventLinkButton(i)+'</div>'});out+='<div class="v5field"><label style="width:100%;font-size:12px">🍽️ Что приготовить</label><select aria-label="Меню на '+safe(ds)+'" onchange="v5setMeal(\''+ds+'\',this.value)">'+v5mealOptions(S.mealPlan[ds])+'</select></div></div>'});out+='</div>';
- const missing=v5missingIngredients(days);out+='<div class="card"><h3>🛒 Недостающие продукты для меню</h3>'+(missing.length?'<p>'+missing.map(safe).join(', ')+'</p><button class="btn g" onclick="v5addMealShopping()">＋ Добавить недостающее в покупки</button>':'<p class="mut">Выбери блюда на неделю. Если ингредиенты уже дома или в списке покупок, они не дублируются.</p>')+'</div>';
- out+='<div class="card"><h3>📒 Свой рецепт</h3><div class="v5field"><input id="v5recipeName" placeholder="Название блюда"><input id="v5recipeIngredients" placeholder="Ингредиенты через запятую"><button class="btn" onclick="v5addRecipe()">Сохранить рецепт</button></div><p class="mut">Количество продуктов пока не рассчитывается автоматически. Рецепты сохраняются локально.</p></div>';return out;
+function v5week(){
+ const days=Array.from({length:7},(_,i)=>v5dayISO(i));
+ let out='<div class="card"><h3>🗓️ Ближайшие семь дней</h3><div class="v5hint">Встречи и задачи. Рецепты подбираются отдельно по продуктам, а не по календарному меню.</div></div><div class="v5week">';
+ days.forEach(ds=>{
+  const events=EVENTS.map((e,i)=>({e,i})).filter(x=>x.e[0]===ds),extras=agendaItemsFor(ds);
+  out+='<div class="v5day"><b>'+safe(v5dayOfWeek(ds))+' · '+safe(nice(ds))+'</b>';
+  events.forEach(({e})=>out+='<div class="v5cardline">📅 '+safe((e[1]||'')+' '+e[3])+'</div>');
+  extras.forEach(x=>out+='<div class="v5cardline">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+'</div>');
+  events.forEach(({i})=>{if(resolvedEventLink(i))out+='<div style="margin:6px 0">'+eventLinkButton(i)+'</div>'});
+  out+='</div>';
+ });
+ return out+'</div>';
 }
 function v5dueRoutine(r,ds){if(!r.active)return false;if(r.start&&ds<r.start)return false;const day=new Date(ds+'T12:00:00');if(r.freq==='daily')return true;if(r.freq==='weekly')return day.getDay()===Number(r.weekday);if(r.freq==='monthly')return day.getDate()===Number(r.monthday);return false}
 function v5routinesFor(ds){return S.routines.filter(x=>v5dueRoutine(x,ds)&&!(x.completed||[]).includes(ds))}
@@ -1082,7 +1077,7 @@ function v5home(){let out=vHomePlus(),today=iso(new Date()),routines=v5routinesF
  routines.forEach(x=>extra+='<div class="v5cardline">🔁 '+safe(x.t)+' <button class="mini" onclick="v5completeRoutine(\''+x.id+'\',\''+today+'\')">✓ Сделано</button></div>');posts.forEach(x=>extra+='<div class="v5cardline">📣 '+safe(x.t)+' · '+safe(x.net)+'</div>');deliveries.forEach(x=>extra+='<div class="v5cardline">📦 Ожидается: '+safe(x.t)+'</div>');if(!planned&&!routines.length&&!posts.length&&!deliveries.length)extra+='<p class="mut">Дополнительных дел на сегодня не назначено.</p>';extra+='<div class="v5field"><button class="mini" onclick="go(\'week\')">План на неделю</button><button class="mini" onclick="go(\'routines\')">Рутины</button><button class="mini" onclick="go(\'food\')">Продукты</button></div></div>';
  return out.replace('<details class="card"><summary><b>📂 Полный дайджест',extra+'<details class="card"><summary><b>📂 Полный дайджест');
 }
-function v5food(){let out=vFoodPlus();return '<div class="card"><h3>🍽️ Меню недели</h3><p class="mut">Собери меню и одним действием добавь недостающие продукты.</p><button class="btn g" onclick="go(\'week\')">Открыть меню на 7 дней</button></div>'+out}
+function v5food(){return vFoodPlus()}
 
 
 /* ===== v6: голосовой захват, подготовка праздников и свободное время ===== */
@@ -1234,7 +1229,7 @@ function v6FreeTimeCandidates(){
   add('social',x,'Посты · '+(x.net||'Сообщество'),'Мои проекты',30,{includeFuture:true});
  });
  
- (S.estate||[]).forEach(x=>add('estate',x,'Недвижимость','Мои проекты',25,{sampleKey:'estate',includeFuture:true}));
+ 
  (S.heritageTasks||[]).forEach(x=>add('heritage',x,'Наследие','Мои проекты',25,{includeFuture:true}));
  (S.courtCases||[]).filter(x=>!x.done&&x.prepare).forEach(x=>add('court',{...x,t:'Дело '+x.name+': '+x.prepare,due:x.prepDue||''},'Судебные дела','Мои проекты',45,{includeFuture:true}));
  (S.routines||[]).filter(x=>v5dueRoutine(x,today)&&!(x.completed||[]).includes(today)).forEach(x=>add('routines',x,'Регулярные дела','Дом и семья',15,{includeFuture:true}));
@@ -1349,7 +1344,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-heritage-status-v23';
+  const freshVersion='2026-12-02-ingredient-recipes-v24';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
