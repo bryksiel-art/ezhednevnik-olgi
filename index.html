@@ -1393,7 +1393,8 @@ function v6FreeTimeCandidates(){
 }
 function v6SuggestedItems(){
  const cap=Math.max(5,Number(S.v6.available)||20),focus=(S.v6.focus==='Все'||!S.v6.focus)?'Все дела':S.v6.focus,includeFuture=!!S.v6.includeFuture,today=iso(new Date());
- const items=v6FreeTimeCandidates().filter(x=>x.minutes<=cap&&(focus==='Все дела'||x.focus===focus)&& (includeFuture||!x.due||x.due<=today));
+ const hidden=S.v6.hiddenSuggestions||{};
+ const items=v6FreeTimeCandidates().filter(x=>!hidden[x.key+':'+x.id]&&x.minutes<=cap&&(focus==='Все дела'||x.focus===focus)&& (includeFuture||!x.due||x.due<=today));
  const rank=x=>{
   let score=x.priority==='срочно'?110:x.priority==='важно'?50:0;
   if(x.due){const d=dLeft(x.due);score+=d<0?90:d===0?70:d===1?35:d<=7?15:0}
@@ -1412,28 +1413,40 @@ function v6filterTasks(){
 }
 function v6completeSuggestion(key,id){
  const collections={court:'courtCases',heritage:'heritageTasks',inbox:'inbox',calls:'calls',kind:'kind',buys:'buys',groceries:'groceries',gifts:'gifts',docs:'docs',social:'social',orders:'orders',estate:'estate',ny:'ny',hs:'hs'};
- if(key==='routines'){v5completeRoutine(id,iso(new Date()));v6showSuggestions();return}
+ if(key==='routines'){v5completeRoutine(id,iso(new Date()));if(cur==='home')render();else v6showSuggestions();return}
  const group=collections[key],x=(S[group]||[]).find(v=>String(v.id)===String(id));
  if(!x)return;
  if(key==='social'){x.status='Опубликовано';x.done=1}
  else if(key==='orders'){x.st='Получено';x.done=1}
  else x.done=1;
- save();v6showSuggestions();
+ save();if(cur==='home')render();else v6showSuggestions();
+ toast('Дело отмечено выполненным');
+}
+function v6hideSuggestion(key,id){
+ if(!S.v6.hiddenSuggestions||typeof S.v6.hiddenSuggestions!=='object')S.v6.hiddenSuggestions={};
+ S.v6.hiddenSuggestions[key+':'+id]=true;
+ save();if(cur==='home')render();else v6showSuggestions();
+ toast('Скрыто из рекомендаций; дело осталось в разделе');
+}
+function v6restoreHiddenSuggestions(){
+ if(!confirm('Снова показывать скрытые рекомендации? Дела не изменятся.'))return;
+ S.v6.hiddenSuggestions={};save();if(cur==='home')render();else v6showSuggestions();
+ toast('Предложения восстановлены');
 }
 function v6suggestionSection(key){
  return ({court:'court',heritage:'heritage',inbox:'inbox',calls:'call',kind:'kind',buys:'buy',groceries:'food',gifts:'gift',docs:'doc',social:'social',orders:'buy',estate:'estate',routines:'routines',ny:'fest',hs:'fest'})[key]||'inbox'
 }
 function v6showSuggestions(){
  const el=document.getElementById('v6suggestions');if(!el)return;
- const items=v6SuggestedItems(),cap=Number(S.v6.available)||20,focus=S.v6.focus||'Все дела';
- if(!items.length){el.innerHTML='<p class="v6mut">Для выбранного времени и направления пока нет подходящих активных дел. Можно посмотреть другие направления или включить будущие задачи. Демонстрационные идеи в подбор не входят.</p>';return}
- el.innerHTML='<div class="v6mut">Время примерное — проверь по обстоятельствам. Срочные и просроченные дела выше.</div>'+items.map(x=>
-  '<div class="v6line"><div class="v6flex"><div style="flex:1"><b>'+safe(x.title)+'</b><div class="v6mut">'+safe(x.category)+' · примерно '+x.minutes+' мин'+(x.due?' · '+safe(dueLabel(x)):' · без срока')+'</div></div><div style="display:flex;gap:5px"><button class="v6btn" title="Открыть раздел" onclick="go(\''+v6suggestionSection(x.key)+'\')">↗</button><button class="v6btn primary" title="Отметить выполненным" onclick="v6completeSuggestion(\''+x.key+'\',\''+safe(x.id)+'\')">✓</button></div></div></div>'
+ const items=v6SuggestedItems();
+ if(!items.length){el.innerHTML='<p class="v6mut">Для выбранного времени и направления пока нет подходящих активных дел. Можно выбрать другие условия или вернуть скрытые рекомендации.</p>';return}
+ el.innerHTML='<div class="v6mut">Время примерное. «Выполнено» изменяет дело в исходном разделе; «Не предлагать» только скрывает его из подбора.</div>'+items.map(x=>
+  '<div class="v6line"><div class="v6flex"><div style="flex:1;min-width:0"><b>'+safe(x.title)+'</b><div class="v6mut">'+safe(x.category)+' · примерно '+x.minutes+' мин'+(x.due?' · '+safe(dueLabel(x)):' · без срока')+'</div></div><div style="display:flex;gap:5px;flex-wrap:wrap"><button class="v6btn" title="Открыть исходный раздел" onclick="go(\\''+v6suggestionSection(x.key)+'\\')">↗ Раздел</button><button class="v6btn primary" title="Отметить выполненным" onclick="v6completeSuggestion(\\''+x.key+'\\',\\''+safe(x.id)+'\\')">✓ Выполнено</button><button class="v6btn" title="Скрыть из рекомендаций, но оставить дело" onclick="v6hideSuggestion(\\''+x.key+'\\',\\''+safe(x.id)+'\\')">✕ Не предлагать</button></div></div></div>'
  ).join('');
 }
 function v6assistant(){const draft=S.v6.captureDraft,cat=['Все','Личное','Малышка','Здоровье','Садик','Дом','Покупки','Подарки','Учёба','Академия семьи','Детская афиша','Мама-юрист','Недвижимость'];let out='<section class="v6pane"><h3>🎤 Скажи — я распределю</h3><p class="v6mut">Скажи несколько дел подряд: «завтра купить молоко; в пятницу в 14:00 к педиатру; подготовить пост Академии семьи». Я предложу разделы, даты и время — проверь перед сохранением.</p><div class="v6field"><textarea id="v6speech" placeholder="Например: в пятницу опубликовать афишу; завтра купить молоко; 25.11 записаться к врачу"></textarea></div><div class="v6field"><button id="v6voicebtn" class="v6btn" onclick="v6voiceStart()">🎤 Продиктовать</button><button class="v6btn primary" onclick="v6captureDraft()">Распределить по разделам</button></div><p class="v6mut">Распознавание зависит от браузера и разрешения микрофона; некоторые браузеры отправляют аудио своему сервису. Для конфиденциальных записей используй текст.</p></section>';
  if(draft.length){out+='<section class="v6pane"><h3>🧾 Проверь, куда всё попадёт</h3><p class="v6mut">Разделы определены автоматически по словам. Если дата или место не распознаны — исправь прямо здесь.</p>';draft.forEach(x=>out+='<div class="v6draft"><label><input type="checkbox" '+(x.selected?'checked':'')+' onchange="v6draftUpdate(\''+x.id+'\',\'selected\',this.checked)"> Сохранить</label><div class="v6field"><input type="text" value="'+safe(x.t)+'" aria-label="Дело" onchange="v6draftUpdate(\''+x.id+'\',\'t\',this.value)"></div><div class="v6field"><select aria-label="Куда сохранить" onchange="v6draftUpdate(\''+x.id+'\',\'dest\',this.value)">'+VOICE_DEST.map(([id,label])=>'<option value="'+id+'" '+(x.dest===id?'selected':'')+'>'+label+'</option>').join('')+'</select><input type="date" aria-label="Дата" value="'+safe(x.due)+'" onchange="v6draftUpdate(\''+x.id+'\',\'due\',this.value)"><input type="time" aria-label="Время" value="'+safe(x.time||'')+'" onchange="v6draftUpdate(\''+x.id+'\',\'time\',this.value)"></div>'+(x.timeAmbiguous&&!x.time?'<div class="v6mut" style="color:#a23d2b;font-weight:600">⚠ Уточни время: <select aria-label="Уточнить время" onchange="v6draftUpdate(\''+x.id+'\',\'time\',this.value)"><option value="">Выбери время</option>'+x.timeOptions.map((v,i)=>'<option value="'+v+'">'+(i===0?'Ночью / утром: ':'Днём / вечером: ')+v+'</option>').join('')+'</select></div>':'')+(x.dest==='social'?'<div class="v6field"><label class="v6mut">Сообщество: <select onchange="v6draftUpdate(\''+x.id+'\',\'net\',this.value)"><option value="">Выбери сообщество</option>'+VOICE_NETS.map(n=>'<option '+(x.net===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label></div>':'')+'</div>');out+='<button class="v6btn primary" onclick="v6commitDraft()">✓ Разложить выбранное по разделам</button></section>'}
- out+='<section class="v6pane"><h3>✨ Чем заняться прямо сейчас?</h3><p class="v6mut">Подбор из активных дел разных разделов. Оценка времени примерная. Нажми ✓, чтобы отметить дело выполненным в исходном разделе.</p><div class="v6field"><label>У меня есть <select id="v6available" onchange="v6filterTasks()">'+[5,10,15,20,25,30,40,60,90].map(m=>'<option value="'+m+'" '+((Number(S.v6.available)||20)===m?'selected':'')+'>'+m+' мин</option>').join('')+'</select></label><label>Направление <select id="v6focus" onchange="v6filterTasks()">'+['Все дела','Дом и семья','Мои проекты','Для себя'].map(c=>'<option '+(((S.v6.focus==='Все'||!S.v6.focus)?'Все дела':S.v6.focus)===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label><label><input id="v6future" type="checkbox" '+(S.v6.includeFuture?'checked':'')+' onchange="v6filterTasks()"> Показывать будущие дела</label></div><div id="v6suggestions"></div></section>';
+ out+='<section class="v6pane"><h3>✨ Чем заняться прямо сейчас?</h3><p class="v6mut">Подбор из активных дел разных разделов. Оценка времени примерная. Нажми ✓, чтобы отметить дело выполненным в исходном разделе.</p><div class="v6field"><label>У меня есть <select id="v6available" onchange="v6filterTasks()">'+[5,10,15,20,25,30,40,60,90].map(m=>'<option value="'+m+'" '+((Number(S.v6.available)||20)===m?'selected':'')+'>'+m+' мин</option>').join('')+'</select></label><label>Направление <select id="v6focus" onchange="v6filterTasks()">'+['Все дела','Дом и семья','Мои проекты','Для себя'].map(c=>'<option '+(((S.v6.focus==='Все'||!S.v6.focus)?'Все дела':S.v6.focus)===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label><label><input id="v6future" type="checkbox" '+(S.v6.includeFuture?'checked':'')+' onchange="v6filterTasks()"> Показывать будущие дела</label></div><div id="v6suggestions"></div><button class="v6btn" onclick="v6restoreHiddenSuggestions()">↺ Вернуть скрытые предложения</button></section>';
  out+='<section class="v6pane"><h3>🎁 Автоматическая подготовка праздника</h3><p class="v6mut">Создай план по шаблону, проверь даты этапов, затем перенеси выбранные задачи в ежедневник. Ничего не добавляется без подтверждения.</p><div class="v6field"><select id="v6holidaytype"><option value="birthday">День рождения</option><option value="newyear">Новый год</option><option value="kindergarten">Праздник в садике</option><option value="custom">Другой праздник</option></select><input id="v6holidayname" type="text" placeholder="Кого или что празднуем?"><input id="v6holidaydate" type="date"><button class="v6btn primary" onclick="v6addHoliday()">Составить план</button></div>';
  S.v6.holidays.forEach(h=>{out+='<div class="v6draft"><div class="v6flex"><div><b>'+safe(h.name)+'</b><div class="v6mut">'+safe(nice(h.date))+' · '+safe(V6_HOLIDAY_TYPES[h.type]?.title||'Праздник')+'</div></div><button class="v6btn warn" onclick="v6holidayRemove(\''+h.id+'\')">Удалить</button></div>';h.tasks.forEach(t=>out+='<div class="v6line"><label><input type="checkbox" '+(t.include?'checked':'')+' onchange="v6holidayEdit(\''+h.id+'\',\''+t.id+'\',\'include\',this.checked)"> '+safe(t.t)+'</label><div class="v6mut">'+safe(nice(v6holidayDue(h.date,Number(t.offset))))+' ('+(Number(t.offset)<=0?Math.abs(Number(t.offset))+' дн. до праздника':'после')+')</div></div>');out+='<div class="v6field"><button class="v6btn primary" onclick="v6holidayPublish(\''+h.id+'\')">＋ Добавить выбранные этапы в задачи</button></div></div>'});return out+'</section>'}
 
@@ -1461,7 +1474,12 @@ function learningReminderPanel(){
  return out+'</div>';
 }
 
-function v6home(){const initial=v5home();const suggestions=v6suggestedTasks().slice(0,3);const part='<div class="card"><h3>✨ Помощник дня</h3><p class="mut">Есть немного времени? Подберу актуальные дела из разных разделов.</p>'+(suggestions.length?suggestions.map(x=>'<div class="v6line">'+safe(x.title)+' <span class="v6mut">· около '+x.minutes+' мин</span></div>').join(''):'<p class="mut">Для текущих условий подбор пока пуст.</p>')+'<button class="v6btn" onclick="go(\'assistant\')">🎤 Голос и подбор дел</button></div>';return learningReminderPanel()+adventHomePanel()+part+initial}
+function v6home(){
+ const initial=v5home(),suggestions=v6suggestedTasks().slice(0,3);
+ const rows=suggestions.map(x=>'<div class="v6line"><div style="flex:1;min-width:0"><b>'+safe(x.title)+'</b><div class="v6mut">около '+x.minutes+' мин</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="v6btn primary" onclick="v6completeSuggestion(\\''+x.key+'\\',\\''+safe(x.id)+'\\')">✓ Выполнено</button><button class="v6btn" onclick="v6hideSuggestion(\\''+x.key+'\\',\\''+safe(x.id)+'\\')">✕ Не предлагать</button></div></div>').join('');
+ const part='<div class="card"><h3>✨ Помощник дня</h3><p class="mut">Есть немного времени? Подберу дела из разных разделов. «Выполнено» закроет дело, а «Не предлагать» скроет только рекомендацию.</p>'+(suggestions.length?rows:'<p class="mut">Подходящих дел сейчас нет.</p>')+'<button class="v6btn" onclick="go(\\'assistant\\')">🎤 Голос и подбор дел</button></div>';
+ return learningReminderPanel()+adventHomePanel()+part+initial;
+}
 
 /* Lightweight integrity check available locally; does not send private records anywhere. */
 function plannerIntegrity(){
