@@ -754,43 +754,80 @@ async function previewRecovery(ev){
  }catch(e){if(panel)panel.innerHTML='<p class="mut">Не удалось прочитать копию: '+safe(e.message)+'</p>';}
  finally{ev.target.value=''}
 }
+/* Additive recovery operates entirely inside the device. Source backup is never uploaded.
+   Preserve deletions/edits on the current device; only add non-conflicting records. */
+const RECOVERY_UNDO_KEY='olgaPlannerRecoveryUndoV32';
+function recoveryIdentity(x){
+ if(x===null||typeof x!=='object')return JSON.stringify(x);
+ if(x.id!==undefined&&x.id!==null)return 'id:'+String(x.id);
+ if(x.day!==undefined)return 'day:'+String(x.day);
+ if(x.n)return 'name:'+String(x.n);
+ if(x.name)return 'person:'+String(x.name)+'|'+String(x.date||x.hearing||'');
+ if(x.title)return 'title:'+String(x.title)+'|'+String(x.date||x.time||'');
+ if(x.t)return 'text:'+String(x.t)+'|'+String(x.date||x.due||'');
+ return JSON.stringify(x);
+}
 function recoveryUnion(existing,incoming){
- const result=Array.isArray(existing)?existing.map(x=>x):[];
- const identity=x=>{
-  if(x===null||typeof x!=='object')return JSON.stringify(x);
-  if(x.id!==undefined&&x.id!==null)return 'id:'+x.id;
-  if(x.day!==undefined)return 'day:'+x.day;
-  if(x.n)return 'n:'+x.n;
-  if(x.name)return 'name:'+x.name+'|'+(x.date||x.hearing||'');
-  if(x.title)return 'title:'+x.title+'|'+(x.date||x.time||'');
-  if(x.t)return 't:'+x.t+'|'+(x.date||x.due||'');
-  return JSON.stringify(x);
- };
- const keys=new Set(result.map(identity));
- (Array.isArray(incoming)?incoming:[]).forEach(item=>{const key=identity(item);if(!keys.has(key)){result.push(item);keys.add(key)}});
+ const result=Array.isArray(existing)?existing.slice():[];
+ const keys=new Set(result.map(recoveryIdentity));
+ (Array.isArray(incoming)?incoming:[]).forEach(item=>{
+  const key=recoveryIdentity(item);
+  if(!keys.has(key)){result.push(item);keys.add(key)}
+ });
  return result;
+}
+function recoveryCourseStatus(a,b){
+ const order={active:0,missed:1,completed:2};
+ if(!(a in order))return b;
+ if(!(b in order))return a;
+ return order[a]>=order[b]?a:b;
+}
+function recoveryAdventDayIndex(x,i){
+ const n=Number(x&&x.day);
+ if(Number.isInteger(n)&&n>=1&&n<=31)return n-1;
+ const id=String(x&&x.id||'');
+ const match=id.match(/^advent2026-(\d{1,2})$/);
+ if(match){const d=Number(match[1]);if(d>=1&&d<=31)return d-1}
+ return i;
+}
+function recoveryAdventMerge(current,backup,merged){
+ const own=Array.isArray(current.advent)?current.advent:[];
+ const from=Array.isArray(backup.advent)?backup.advent:[];
+ const has31=from.length>=31&&from.slice(0,31).every(x=>x&&x.t);
+ const own31=own.length>=31&&own.slice(0,31).every(x=>x&&x.t);
+ if(!own.length)merged.advent=from.slice();
+ else if(!has31)merged.advent=own.slice();
+ else if(own31){
+  merged.advent=own.map((x,i)=>x&&x.t?x:(from[i]||x));
+ }else{
+  /* A legacy 24-day Advent is a different schedule. Keep the original in full
+     and do not assign its ordinal completion flags to different activities. */
+  merged.adventBeforeRecovery={
+   entries:own,
+   done:Array.isArray(current.adventDone)?current.adventDone:[],
+   prepDone:Array.isArray(current.adventPrepDone)?current.adventPrepDone:[]
+  };
+  merged.advent=from.slice();
+ }
+ const sameSchedule=own31&&has31||!own.length||(!has31&&own.length===from.length);
+ for(const key of ['adventDone','adventPrepDone']){
+  const a=Array.isArray(current[key])?current[key]:[];
+  const b=Array.isArray(backup[key])?backup[key]:[];
+  merged[key]=Array.from({length:Math.max(a.length,b.length,merged.advent.length)},(_,i)=>
+   Boolean((sameSchedule&&a[i])||b[i]));
+ }
+ if(merged.advent.length>=31)merged.advent2026Seeded=true;
 }
 function recoveryMerge(current,backup,sections){
  const merged={...current};
  if(sections.includes('learning')){
   merged.privateCoursesV26=recoveryUnion(current.privateCoursesV26,backup.privateCoursesV26);
-  merged.courseOutcomes={...(backup.courseOutcomes||{}),...(current.courseOutcomes||{})};
+  const a=current.courseOutcomes||{},b=backup.courseOutcomes||{};
+  merged.courseOutcomes={...b,...a};
+  Object.keys(b).forEach(k=>merged.courseOutcomes[k]=recoveryCourseStatus(a[k],b[k]));
   merged.steps={...(backup.steps||{}),...(current.steps||{})};
  }
- if(sections.includes('advent')){
-  const own=Array.isArray(current.advent)?current.advent:[];
-  const from=Array.isArray(backup.advent)?backup.advent:[];
-  if(from.length>own.length&&from.length>=31){
-   if(own.length&&own.length!==31)merged.adventBeforeRecovery={entries:own,done:current.adventDone||[],prepDone:current.adventPrepDone||[]};
-   merged.advent=from.map((x,i)=>own.length===31&&own[i]&&own[i].t?own[i]:x);
-  }else if(!own.length)merged.advent=from.slice();
-  else merged.advent=own.map((x,i)=>x&&x.t?x:(from[i]||x));
-  for(const key of ['adventDone','adventPrepDone']){
-   const a=Array.isArray(current[key])?current[key]:[],b=Array.isArray(backup[key])?backup[key]:[];
-   merged[key]=Array.from({length:Math.max(a.length,b.length,merged.advent.length)},(_,i)=>Boolean(a[i]||b[i]));
-  }
-  if(merged.advent.length>=31)merged.advent2026Seeded=true;
- }
+ if(sections.includes('advent'))recoveryAdventMerge(current,backup,merged);
  if(sections.includes('calendar')){
   merged.privateEventsV26=recoveryUnion(current.privateEventsV26,backup.privateEventsV26);
   merged.savedLinks={...(backup.savedLinks||{}),...(current.savedLinks||{})};
@@ -808,6 +845,21 @@ function recoveryMerge(current,backup,sections){
  merged.lastRecoveryAt=new Date().toISOString();
  return merged;
 }
+function recoveryUndoAvailable(){
+ try{return !!localStorage.getItem(RECOVERY_UNDO_KEY)}catch(e){return false}
+}
+async function undoLastRecovery(){
+ let previous;
+ try{previous=JSON.parse(localStorage.getItem(RECOVERY_UNDO_KEY)||'null');previous=backupStateCheck(previous)}
+ catch(e){alert('Нет пригодного локального снимка для отмены');return}
+ if(!confirm('Вернуть состояние устройства ДО последнего объединения? Новые изменения после него будут заменены.'))return;
+ const before=await exportData();
+ if(!before){alert('Не удалось создать защищённую копию текущего состояния');return}
+ if(!confirm('Проверь, что защитная копия скачана. Отменить последнее объединение?'))return;
+ try{localStorage.setItem(K,JSON.stringify(previous));localStorage.removeItem(RECOVERY_UNDO_KEY);location.reload()}
+ catch(e){alert('Не удалось отменить объединение: '+e.message)}
+}
+
 async function applyRecovery(){
  if(!recoveryCandidate){alert('Сначала выбери и открой резервную копию');return}
  const chosen=[...document.querySelectorAll('.recover_section:checked')].map(e=>e.value);
@@ -818,8 +870,10 @@ async function applyRecovery(){
  if(!before){alert('Без резервной копии текущего устройства объединение отменено');return}
  if(!confirm('Убедись, что новая копия телефона скачана. Выполнить объединение?'))return;
  const merged=recoveryMerge(S,recoveryCandidate,chosen);
- try{localStorage.setItem(K,JSON.stringify(merged))}
- catch(e){alert('Не удалось сохранить объединение. Данные не заменены: '+e.message);return}
+ try{
+  localStorage.setItem(RECOVERY_UNDO_KEY,JSON.stringify(S));
+  localStorage.setItem(K,JSON.stringify(merged));
+ }catch(e){alert('Не удалось сохранить объединение. Старые данные не заменены: '+e.message);return}
  recoveryCandidate=null;
  location.reload();
 }
@@ -1092,6 +1146,7 @@ function vSettings(){
  const last=S.backupLastCreatedAt?new Date(S.backupLastCreatedAt).toLocaleString('ru-RU'):'ещё не создана';
  const migrated=S.privateReferenceTransferV26?'Перенос выполнен '+new Date(S.privateReferenceTransferV26).toLocaleString('ru-RU'):'На этом устройстве предварительный перенос не подтверждён: проверь записи и при необходимости восстанови защищённую копию';
  return (S.privateReferenceTransferV26?'':'<div class="card"><h3>⚠️ Проверь сохранность данных</h3><p>На этом устройстве нет отметки о переносе персональных справочников. Если исчезли календарные события, курсы или план «Наследие», восстанови их из резервной копии, созданной в предыдущей версии.</p><p class="mut">Не начинай вводить новые данные поверх отсутствующих записей, пока не проверишь копию.</p></div>')+'<div class="card"><h3>🛡️ Личные данные</h3><p><b>Календарь, курсы и рабочие справочники:</b> '+safe(migrated)+'</p><p class="mut">Сначала скачай защищённую резервную копию на устройстве, которым пользуешься. После переноса справочников из публичного кода приложение будет читать их из этого браузера.</p></div><div class="card"><h3>🔐 Защищённая резервная копия</h3><p>Все личные данные этого браузера будут сохранены в зашифрованном файле. Пароль используется только при создании и восстановлении, не сохраняется и не отправляется в интернет.</p><p><b>Последняя попытка скачивания:</b> '+safe(last)+'</p><label>Пароль для копии (от 12 символов)<input id="backup_password" type="password" autocomplete="new-password" placeholder="Придумай и запомни длинный пароль" style="width:100%;margin-top:7px"></label><p class="mut">Если забудешь пароль, восстановить защищённую копию будет невозможно. Не используй пароль от GitHub или других сервисов. Файл копии не размещай в открытом репозитории.</p><button class="btn g" onclick="exportData()">⬇ Скачать зашифрованную копию</button></div>'+
+ '<div class="card"><h3>🛟 Отмена последнего объединения</h3><p class="mut">После добавления записей приложение сохраняет локальный снимок предыдущего состояния. Если что-то пошло не так, можно вернуть записи до объединения; перед возвратом будет создана защищённая копия.</p>'+(recoveryUndoAvailable()?'<button class="btn" onclick="undoLastRecovery()">↩ Вернуть состояние до объединения</button>':'<p class="mut">Пока объединений не было.</p>')+'</div>'+
  '<div class="card"><h3>🧩 Вернуть недостающие записи из копии</h3><p>Например, если на телефоне пропали курсы или отметки адвента. Введи пароль от копии компьютера выше, затем выбери её файл. Сравнение и объединение выполняются только здесь, в браузере. Важно: данные устройства не удаляются, выполненные задания не сбрасываются.</p><input type="file" accept=".json,application/json" aria-label="Выбрать зашифрованную копию для сравнения" onchange="previewRecovery(event)"><div id="recovery_preview"></div></div>'+
  '<div class="card"><h3>♻ Восстановление и перенос на другое устройство</h3><p>1. На первом устройстве скачай защищённую копию. 2. Передай файл на другое устройство. 3. Открой ежедневник на втором, введи тот же пароль выше и выбери файл. 4. Приложение сначала скачает копию уже имеющихся там записей и спросит разрешение на замену.</p><input type="file" accept=".json,application/json" aria-label="Выбрать резервную копию" onchange="importData(event)"><p class="mut">Это безопасный ручной перенос, а не автоматическая двусторонняя синхронизация. Импорт заменяет данные текущего устройства и не объединяет расходящиеся изменения.</p></div>'+
  '<div class="card"><h3>☁️ Защищённая синхронизация — проект</h3><p><b>Выбран способ:</b> собственная закрытая папка приложения в Google Drive (appDataFolder) с авторизацией через Google. Перед загрузкой данные должны шифроваться на устройстве.</p><p class="mut">Сейчас синхронизация отключена: подключение OAuth ещё не настроено. Ключи доступа, пароли и личные данные нельзя записывать в GitHub. После подключения потребуется проверка изменений на обоих устройствах и защита от перезаписи более новой копии.</p><p class="mut">Пока пользуйся зашифрованным экспортом и переносом. Никогда не загружай обычный JSON или пароль в общий репозиторий.</p></div>'+
@@ -1436,7 +1491,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-local-recovery-v31';
+  const freshVersion='2026-12-02-local-recovery-v32';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
