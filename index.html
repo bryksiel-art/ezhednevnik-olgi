@@ -752,7 +752,7 @@ function backupStateCheck(data){
  for(const k of ['docs','custom','dr','inbox','groceries','calls','kind','gifts','advent']){
    if(!Array.isArray(data[k]))throw Error('Неверный формат раздела: '+k);
  }
- if(data.steps&&!Array.isArray(data.steps)&&typeof data.steps!=='object')throw Error('Неверный формат курса');
+ if(data.steps&&(typeof data.steps!=='object'||Array.isArray(data.steps)))throw Error('Неверный формат курса');
  const clean=Object.create(null);
  for(const [k,v] of Object.entries(data)){
   if(k!=='__proto__'&&k!=='constructor'&&k!=='prototype')clean[k]=v;
