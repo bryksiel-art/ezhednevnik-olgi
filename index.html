@@ -712,6 +712,116 @@ async function exportData(){
   return true;
  }catch(e){alert('Не удалось создать копию: '+e.message);return false}
 }
+
+/* Local-only recovery from an existing encrypted copy.
+   Nothing is uploaded; never replace the whole browser state. */
+let recoveryCandidate=null;
+const RECOVERY_GROUPS=[
+ ['learning','🎓 Курсы и статусы'],
+ ['advent','🎄 Адвент и отметки выполнения'],
+ ['calendar','📅 События календаря'],
+ ['heritage','📜 Наследие и запросы'],
+ ['other','📋 Остальные недостающие записи']
+];
+function recoveryCount(state,group){
+ if(group==='learning')return (state.privateCoursesV26||[]).length;
+ if(group==='advent')return (state.advent||[]).length+' заданий, '+(state.adventDone||[]).filter(Boolean).length+' выполнено, '+(state.adventPrepDone||[]).filter(Boolean).length+' подготовлено';
+ if(group==='calendar')return (state.privateEventsV26||[]).length;
+ if(group==='heritage')return (state.heritageTasks||[]).length+' задач, '+Object.keys(state.heritageRequests||{}).length+' адресатов';
+ return ['docs','custom','dr','inbox','groceries','calls','kind','gifts','courtCases','routines','orders','recipeCustom'].reduce((n,k)=>n+(Array.isArray(state[k])?state[k].length:0),0);
+}
+async function previewRecovery(ev){
+ const file=ev.target.files?.[0];if(!file)return;
+ recoveryCandidate=null;
+ const panel=document.getElementById('recovery_preview');
+ if(panel)panel.innerHTML='<p class="mut">Проверяю зашифрованный файл локально…</p>';
+ try{
+  if(file.size>15*1024*1024)throw Error('Файл слишком большой');
+  const password=backupPassword();
+  if(!password)throw Error('Введи пароль от выбранной резервной копии в поле выше');
+  const envelope=JSON.parse(await file.text());
+  if(envelope.format!==BACKUP_FORMAT)throw Error('Нужна зашифрованная копия ежедневника');
+  recoveryCandidate=await openEncryptedBackup(envelope,password);
+  let html='<div class="qitem"><b>Сравнение с текущим устройством</b><p class="mut">Отметь разделы для дополнения. Существующие записи и галочки не будут удалены; если значения конфликтуют, сохраняются текущие записи устройства. Объединение происходит только после подтверждения.</p>';
+  RECOVERY_GROUPS.forEach(([key,label])=>{
+   const n=recoveryCount(recoveryCandidate,key),old=recoveryCount(S,key);
+   html+='<label style="display:block;margin:10px 0"><input type="checkbox" class="recover_section" value="'+key+'" '+(key==='learning'||key==='advent'?'checked':'')+'> <b>'+label+'</b><div class="mut">На устройстве: '+safe(old)+'; в копии: '+safe(n)+'</div></label>';
+  });
+  html+='<button class="btn g" onclick="applyRecovery()">➕ Дополнить отмеченные разделы</button></div>';
+  if(panel)panel.innerHTML=html;
+ }catch(e){if(panel)panel.innerHTML='<p class="mut">Не удалось прочитать копию: '+safe(e.message)+'</p>';}
+ finally{ev.target.value=''}
+}
+function recoveryUnion(existing,incoming){
+ const result=Array.isArray(existing)?existing.map(x=>x):[];
+ const identity=x=>{
+  if(x===null||typeof x!=='object')return JSON.stringify(x);
+  if(x.id!==undefined&&x.id!==null)return 'id:'+x.id;
+  if(x.day!==undefined)return 'day:'+x.day;
+  if(x.n)return 'n:'+x.n;
+  if(x.name)return 'name:'+x.name+'|'+(x.date||x.hearing||'');
+  if(x.title)return 'title:'+x.title+'|'+(x.date||x.time||'');
+  if(x.t)return 't:'+x.t+'|'+(x.date||x.due||'');
+  return JSON.stringify(x);
+ };
+ const keys=new Set(result.map(identity));
+ (Array.isArray(incoming)?incoming:[]).forEach(item=>{const key=identity(item);if(!keys.has(key)){result.push(item);keys.add(key)}});
+ return result;
+}
+function recoveryMerge(current,backup,sections){
+ const merged={...current};
+ if(sections.includes('learning')){
+  merged.privateCoursesV26=recoveryUnion(current.privateCoursesV26,backup.privateCoursesV26);
+  merged.courseOutcomes={...(backup.courseOutcomes||{}),...(current.courseOutcomes||{})};
+  merged.steps={...(backup.steps||{}),...(current.steps||{})};
+ }
+ if(sections.includes('advent')){
+  const own=Array.isArray(current.advent)?current.advent:[];
+  const from=Array.isArray(backup.advent)?backup.advent:[];
+  if(from.length>own.length&&from.length>=31){
+   if(own.length&&own.length!==31)merged.adventBeforeRecovery={entries:own,done:current.adventDone||[],prepDone:current.adventPrepDone||[]};
+   merged.advent=from.map((x,i)=>own.length===31&&own[i]&&own[i].t?own[i]:x);
+  }else if(!own.length)merged.advent=from.slice();
+  else merged.advent=own.map((x,i)=>x&&x.t?x:(from[i]||x));
+  for(const key of ['adventDone','adventPrepDone']){
+   const a=Array.isArray(current[key])?current[key]:[],b=Array.isArray(backup[key])?backup[key]:[];
+   merged[key]=Array.from({length:Math.max(a.length,b.length,merged.advent.length)},(_,i)=>Boolean(a[i]||b[i]));
+  }
+  if(merged.advent.length>=31)merged.advent2026Seeded=true;
+ }
+ if(sections.includes('calendar')){
+  merged.privateEventsV26=recoveryUnion(current.privateEventsV26,backup.privateEventsV26);
+  merged.savedLinks={...(backup.savedLinks||{}),...(current.savedLinks||{})};
+ }
+ if(sections.includes('heritage')){
+  merged.heritageTasks=recoveryUnion(current.heritageTasks,backup.heritageTasks);
+  merged.heritageRequests={...(backup.heritageRequests||{}),...(current.heritageRequests||{})};
+  merged.privateHeritageRecipientsV26=recoveryUnion(current.privateHeritageRecipientsV26,backup.privateHeritageRecipientsV26);
+  merged.privateHeritageFoundationsV26=recoveryUnion(current.privateHeritageFoundationsV26,backup.privateHeritageFoundationsV26);
+ }
+ if(sections.includes('other')){
+  ['docs','custom','dr','inbox','groceries','calls','kind','gifts','courtCases','routines','orders','recipeCustom','buys','estate','notes','social'].forEach(k=>merged[k]=recoveryUnion(current[k],backup[k]));
+  merged.fam={...(backup.fam||{}),...(current.fam||{})};
+ }
+ merged.lastRecoveryAt=new Date().toISOString();
+ return merged;
+}
+async function applyRecovery(){
+ if(!recoveryCandidate){alert('Сначала выбери и открой резервную копию');return}
+ const chosen=[...document.querySelectorAll('.recover_section:checked')].map(e=>e.value);
+ if(!chosen.length){alert('Отметь хотя бы один раздел');return}
+ const labels=RECOVERY_GROUPS.filter(([key])=>chosen.includes(key)).map(x=>x[1]).join(', ');
+ if(!confirm('Дополнить текущие данные из копии? Разделы: '+labels+'. Исходные данные телефона останутся в сохранённой копии.'))return;
+ const before=await exportData();
+ if(!before){alert('Без резервной копии текущего устройства объединение отменено');return}
+ if(!confirm('Убедись, что новая копия телефона скачана. Выполнить объединение?'))return;
+ const merged=recoveryMerge(S,recoveryCandidate,chosen);
+ try{localStorage.setItem(K,JSON.stringify(merged))}
+ catch(e){alert('Не удалось сохранить объединение. Данные не заменены: '+e.message);return}
+ recoveryCandidate=null;
+ location.reload();
+}
+
 async function importData(ev){
  const file=ev.target.files?.[0];if(!file)return;
  const password=backupPassword();
@@ -980,6 +1090,7 @@ function vSettings(){
  const last=S.backupLastCreatedAt?new Date(S.backupLastCreatedAt).toLocaleString('ru-RU'):'ещё не создана';
  const migrated=S.privateReferenceTransferV26?'Перенос выполнен '+new Date(S.privateReferenceTransferV26).toLocaleString('ru-RU'):'На этом устройстве предварительный перенос не подтверждён: проверь записи и при необходимости восстанови защищённую копию';
  return (S.privateReferenceTransferV26?'':'<div class="card"><h3>⚠️ Проверь сохранность данных</h3><p>На этом устройстве нет отметки о переносе персональных справочников. Если исчезли календарные события, курсы или план «Наследие», восстанови их из резервной копии, созданной в предыдущей версии.</p><p class="mut">Не начинай вводить новые данные поверх отсутствующих записей, пока не проверишь копию.</p></div>')+'<div class="card"><h3>🛡️ Личные данные</h3><p><b>Календарь, курсы и рабочие справочники:</b> '+safe(migrated)+'</p><p class="mut">Сначала скачай защищённую резервную копию на устройстве, которым пользуешься. После переноса справочников из публичного кода приложение будет читать их из этого браузера.</p></div><div class="card"><h3>🔐 Защищённая резервная копия</h3><p>Все личные данные этого браузера будут сохранены в зашифрованном файле. Пароль используется только при создании и восстановлении, не сохраняется и не отправляется в интернет.</p><p><b>Последняя попытка скачивания:</b> '+safe(last)+'</p><label>Пароль для копии (от 12 символов)<input id="backup_password" type="password" autocomplete="new-password" placeholder="Придумай и запомни длинный пароль" style="width:100%;margin-top:7px"></label><p class="mut">Если забудешь пароль, восстановить защищённую копию будет невозможно. Не используй пароль от GitHub или других сервисов. Файл копии не размещай в открытом репозитории.</p><button class="btn g" onclick="exportData()">⬇ Скачать зашифрованную копию</button></div>'+
+ '<div class="card"><h3>🧩 Вернуть недостающие записи из копии</h3><p>Например, если на телефоне пропали курсы или отметки адвента. Введи пароль от копии компьютера выше, затем выбери её файл. Сравнение и объединение выполняются только здесь, в браузере. Важно: данные устройства не удаляются, выполненные задания не сбрасываются.</p><input type="file" accept=".json,application/json" aria-label="Выбрать зашифрованную копию для сравнения" onchange="previewRecovery(event)"><div id="recovery_preview"></div></div>'+
  '<div class="card"><h3>♻ Восстановление и перенос на другое устройство</h3><p>1. На первом устройстве скачай защищённую копию. 2. Передай файл на другое устройство. 3. Открой ежедневник на втором, введи тот же пароль выше и выбери файл. 4. Приложение сначала скачает копию уже имеющихся там записей и спросит разрешение на замену.</p><input type="file" accept=".json,application/json" aria-label="Выбрать резервную копию" onchange="importData(event)"><p class="mut">Это безопасный ручной перенос, а не автоматическая двусторонняя синхронизация. Импорт заменяет данные текущего устройства и не объединяет расходящиеся изменения.</p></div>'+
  '<div class="card"><h3>☁️ Защищённая синхронизация — проект</h3><p><b>Выбран способ:</b> собственная закрытая папка приложения в Google Drive (appDataFolder) с авторизацией через Google. Перед загрузкой данные должны шифроваться на устройстве.</p><p class="mut">Сейчас синхронизация отключена: подключение OAuth ещё не настроено. Ключи доступа, пароли и личные данные нельзя записывать в GitHub. После подключения потребуется проверка изменений на обоих устройствах и защита от перезаписи более новой копии.</p><p class="mut">Пока пользуйся зашифрованным экспортом и переносом. Никогда не загружай обычный JSON или пароль в общий репозиторий.</p></div>'+
  '<div class="card"><h3>🛡️ Защита данных</h3><p>Записи пока хранятся без отдельного пароля в хранилище браузера. Зашифрована только скачанная копия. Не очищай данные браузера до создания резервной копии.</p><p class="mut">В публичной истории GitHub ранее публиковались предустановленные семейные даты и события. Удаление их из текущей версии не удаляет старые коммиты. Для безопасного переноса этих записей из кода в приватное хранилище нужно сначала сохранить копии устройств.</p></div>';
@@ -1323,7 +1434,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-public-clean-v30';
+  const freshVersion='2026-12-02-local-recovery-v31';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
