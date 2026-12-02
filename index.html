@@ -747,6 +747,8 @@ async function previewRecovery(ev){
    const n=recoveryCount(recoveryCandidate,key),old=recoveryCount(S,key);
    html+='<label style="display:block;margin:10px 0"><input type="checkbox" class="recover_section" value="'+key+'" '+(key==='learning'||key==='advent'?'checked':'')+'> <b>'+label+'</b><div class="mut">На устройстве: '+safe(old)+'; в копии: '+safe(n)+'</div></label>';
   });
+  if(!(recoveryCandidate.privateCoursesV26||[]).length)html+='<p class="mut">⚠️ В этой копии нет перенесённого списка курсов. Объединение не создаст отсутствующие курсы. Попробуй другую копию.</p>';
+  if(!(recoveryCandidate.advent||[]).length)html+='<p class="mut">⚠️ В этой копии нет заданий адвента.</p>';
   html+='<button class="btn g" onclick="applyRecovery()">➕ Дополнить отмеченные разделы</button></div>';
   if(panel)panel.innerHTML=html;
  }catch(e){if(panel)panel.innerHTML='<p class="mut">Не удалось прочитать копию: '+safe(e.message)+'</p>';}
