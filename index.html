@@ -891,31 +891,7 @@ function addStep(ci){const c=COURSES[ci],el=document.getElementById('cs'+ci);if(
 function deleteStep(ci,si){const c=COURSES[ci];if(!c||si<0||si>=c.s.length)return;c.s.splice(si,1);if(!Array.isArray(S.steps[c.n]))S.steps[c.n]=[];S.steps[c.n].splice(si,1);persistCourseDefinitions();render()}
 
 // Important training follow-ups are added only if the user has not already saved similar tasks.
-function ensureTrainingFollowups(){
- if(!Array.isArray(S.inbox))return;
- const hasCert=S.inbox.some(x=>/сертификат/i.test(x.t||'')&&/продвижени|соцсет/i.test(x.t||''));
- const hasTsu=S.inbox.some(x=>/тгу|томск|университет/i.test(x.t||'')&&/оригинал|заказн.*письм|документ/i.test(x.t||''));
- let modified=false;
- if(!hasCert){
-  S.inbox.push({id:'followup-social-certificate-2026',t:'Проверить получение сертификата за курс «Продвижение в социальных сетях» в электронной почте (после успешного завершения уроков и тестов; отправка в течение 3–4 недель). Если сертификат не поступил — обратиться к организаторам.',done:0,due:'2026-12-13',category:'Учёба',priority:'важно',minutes:15,added:'2026-11-15'});
-  modified=true;
- }
- if(!hasTsu){
-  S.inbox.push({id:'followup-tsu-originals-2026',t:'Отправить подписанные оригиналы документов в ТГУ заказным письмом. Адрес: 634050, Томская область, г. Томск, проспект Ленина, д. 36. Получатель: ФГАОУ ВО «Национальный исследовательский Томский государственный университет».',done:0,due:'',category:'Учёба',priority:'важно',minutes:30,added:'2026-11-15'});
-  modified=true;
- }
- if(modified)save();
-}
-/* Existing course follow-ups remain in local data; no auto-seed for new visitors. */
-// TGU admission documents: shared checklist, not an assumption about individual courses.
-function ensureTsuDocumentFollowup(){
- if(!Array.isArray(S.inbox))return;
- const id='followup-tsu-rejected-documents-2026';
- if(S.inbox.some(x=>x.id===id || (/ТГУ|Томск|университет/i.test(x.t||'') && /отклонённ|отклоненн/i.test(x.t||'') && /документ/i.test(x.t||''))))return;
- S.inbox.push({id,t:'ТГУ: исправить отклонённые документы — открыть личный кабинет, прочитать комментарии к каждому отклонённому документу, внести исправления и загрузить обновлённые версии. Проверить статус после загрузки.',done:0,due:'',category:'Учёба',priority:'важно',minutes:30,added:'2026-11-15'});
- save();
-}
-/* Old local course document task is retained, no auto-seed. */
+/* Existing course tasks live only in browser storage. */
 function reconcileTrainingStatuses20261201(){
  if(S.trainingStatusesReconciled20261201)return;
  S.inbox.forEach(x=>{
@@ -934,33 +910,7 @@ function reconcileTrainingStatuses20261201(){
  S.trainingStatusesReconciled20261201=true;save();
 }
 reconcileTrainingStatuses20261201();
-function ensureMamaLawyerAcademyTalk(){
- if(!Array.isArray(S.inbox))return;
- const id='followup-mama-lawyer-academy-2026-11-22';
- if(S.inbox.some(x=>x.id===id || (/выступлени/i.test(x.t||'') && /академи/i.test(x.t||'') && /мама.?юрист/i.test(x.t||'') && x.due==='2026-11-22')))return;
- S.inbox.push({id,t:'Подготовить выступление от проекта «Мама — юрист. Дети в праве.» для «Академии семьи»',done:0,due:'2026-11-22',category:'Академия семьи',priority:'важно',minutes:60,added:'2026-11-15'});
- save();
-}
-/* Older personal reminder remains in S.inbox; public app does not seed it. */
-function ensureAfishaGiveawayReminder(){
- if(!Array.isArray(S.inbox))return;
- const id='afisha-vmeste-giveaway-2026-11-18';
- if(S.inbox.some(x=>x.id===id || (/розыгрыш/i.test(x.t||'')&&/Вместе|перья птиц/i.test(x.t||'')&&x.due==='2026-11-18')))return;
- S.inbox.push({id,t:'Детская афиша × Семейный центр «Вместе»: проверить участников розыгрыша (подписки, лайк, репост, комментарий «Хочу на занятие!», открытые страницы) и в 19:00 случайным образом выбрать победителя. Подготовить объявление победителя. Приз: занятие «Чудесные перья птиц», 21 ноября в 14:00, 8+.',done:0,due:'2026-11-18',category:'Детская афиша',priority:'срочно',minutes:30,added:'2026-11-15'});
- save();
-}
-/* Older personal reminder remains in S.inbox; public app does not seed it. */
-function ensureMamaLawyerGiveawayReminder(){
- if(!Array.isArray(S.inbox))return;
- const id='mama-lawyer-giveaway-2026-11-19';
- if(S.inbox.some(x=>x.id===id || (/мамино право на спокойствие/i.test(x.t||'')&&x.due==='2026-11-19')))return;
- S.inbox.push({id,t:'«Мама — юрист. Дети в праве.»: в 19:00 подвести итоги розыгрыша «Мамино право на спокойствие». Приём заявок до 18.11 включительно. Проверить подписку, репост, комментарий «Участвую!» и тему вопроса, возраст 18+, один шанс на участника. Случайно выбрать победителя, объявить итоги, связаться с победителем и отправить электронный сертификат на один юридический вопрос онлайн (действует 30 дней с момента выдачи; без подготовки документов и сопровождения дела).',done:0,due:'2026-11-19',category:'Мама-юрист',priority:'срочно',minutes:30,added:'2026-11-15'});
- save();
-}
-/* Older personal reminder remains in S.inbox; public app does not seed it. */
-/* Reviewed project follow-ups from past conversations: add once, never reset status
-   or re-create a user-deleted item on subsequent page loads. No invented deadlines. */
-/* Existing task lists are device-local. No personal project task auto-insertion. */
+/* Personal reminders are not embedded into public source. */
 S.courseOutcomes=S.courseOutcomes&&typeof S.courseOutcomes==='object'&&!Array.isArray(S.courseOutcomes)?S.courseOutcomes:{};
 function courseOutcome(c){return S.courseOutcomes[c.n]||(c.completed?'completed':c.missed?'missed':'active')}
 function finishCourse(ci){
@@ -1373,7 +1323,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-public-clean-sync-plan-v29';
+  const freshVersion='2026-12-02-public-clean-v30';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
