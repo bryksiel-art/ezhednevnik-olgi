@@ -412,7 +412,7 @@ function togNy(i){S.ny[i].done=S.ny[i].done?0:1;save();render()}
 function editNy(i,v){S.ny[i].t=v;save()}
 function delNy(i){S.ny.splice(i,1);save();render()}
 function addNy(){const v=document.getElementById('ny_t').value.trim();if(!v)return;S.ny.push({id:uid(),t:v,done:0,userAdded:true});save();render()}
-function setSpouse(){const d=document.getElementById('hs_d').value;S.fam.spouse=d;const match=(S.dr||[]).find(x=>/^(Максимус|муж)$/i.test(x.name||''));if(match&&d)match.date=d;else if(d)S.dr.push({id:uid(),name:'Муж',date:d,type:'birthday'});save();render();toast('Дата сохранена в праздниках и днях рождения')}
+function setSpouse(){const d=document.getElementById('hs_d').value;S.fam.spouse=d;const match=(S.dr||[]).find(x=>/^муж$/i.test(x.name||''));if(match&&d)match.date=d;else if(d)S.dr.push({id:uid(),name:'Муж',date:d,type:'birthday'});save();render();toast('Дата сохранена в праздниках и днях рождения')}
 function togHs(i){S.hs[i].done=S.hs[i].done?0:1;save();render()}
 function editHs(i,v){S.hs[i].t=v;save()}
 function delHs(i){S.hs.splice(i,1);save();render()}
@@ -710,7 +710,7 @@ async function exportData(){
   const filename='ezhednevnik-olgi-zashchishchennaya-kopiya-'+iso(new Date())+'.json';
   backupDownload(pack,filename);
   S.backupLastCreatedAt=new Date().toISOString();save();
-  toast('Защищённая копия скачана. Храни пароль отдельно.');
+  toast('Скачивание защищённой копии запрошено. Проверь папку загрузок и сохрани пароль отдельно.');
   return true;
  }catch(e){alert('Не удалось создать копию: '+e.message);return false}
 }
@@ -733,7 +733,7 @@ async function importData(ev){
   const before=await exportData();
   if(!before)throw Error('Восстановление отменено: не удалось создать защитную копию текущих данных');
   if(!confirm('Проверь, что предыдущая копия скачалась в «Загрузки». Заменить данные этого браузера импортированными? Изменения другого устройства не объединятся автоматически.'))return;
-  S=candidate;save();render();toast('Данные восстановлены из копии');
+  S=candidate;save();toast('Данные восстановлены. Приложение перезапускается для загрузки календаря и курсов.');location.reload();
  }catch(e){alert('Не удалось восстановить: '+e.message)}
  finally{ev.target.value=''}
 }
