@@ -727,8 +727,100 @@ function taskHtml(x){const cats=['Личное','Малышка','Здоровь
  return `<div class="qitem" style="${x.done?'opacity:.55':''}"><div class="topline"><label style="display:flex;gap:8px;align-items:flex-start;flex:1"><input type="checkbox" ${x.done?'checked':''} onchange="updInbox('${x.id}','done',this.checked?1:0)" style="width:18px;height:18px"><span style="${x.done?'text-decoration:line-through':''}">${safe(x.t)}</span></label><button class="mini" title="Удалить" onclick="removeInbox('${x.id}')">✕</button></div><div class="meta"><select aria-label="Категория" onchange="updInbox('${x.id}','category',this.value)">${cats.map(c=>`<option ${x.category===c?'selected':''}>${c}</option>`).join('')}</select><input aria-label="Срок" type="date" value="${safe(x.due||'')}" onchange="updInbox('${x.id}','due',this.value)"><select aria-label="Приоритет" onchange="updInbox('${x.id}','priority',this.value)">${priorities.map(p=>`<option ${x.priority===p?'selected':''}>${p}</option>`).join('')}</select><select aria-label="Время на задачу" onchange="updInbox('${x.id}','minutes',Number(this.value))">${[5,10,15,25,40,60,90].map(m=>`<option value="${m}" ${(Number(x.minutes)||15)===m?'selected':''}>${m} мин</option>`).join('')}</select></div><div class="section-hint ${x.due&&dLeft(x.due)<0&&!x.done?'overdue':''}">${dueLabel(x)}${x.originalDue?' · исходный срок '+nice(x.originalDue):''}</div>${!x.done&&x.due&&dLeft(x.due)<0?`<button class="mini" onclick="moveTask('${x.id}',iso(new Date()))">↪ На сегодня</button> <button class="mini" onclick="moveTask('${x.id}',tomorrowISO())">На завтра</button>`:''}</div>`
 }
 function vInbox(){const open=S.inbox.filter(x=>!x.done).sort(inboxSort);const done=S.inbox.filter(x=>x.done);const missed=open.filter(x=>x.due&&dLeft(x.due)<0).length;return `<div class="card"><h3>⚡ Записать мысль за несколько секунд</h3>${quickInbox()}<div class="section-hint">Сначала записывай, позже назначай дату, категорию и приоритет.</div></div><div class="card"><h3>📥 Мои задачи (${open.length})</h3>${missed?`<p class="section-hint">${missed} незавершённых дел с прошедшим сроком продолжают отображаться. <button class="mini" onclick="moveOverdueToToday()">↪ Все на сегодня</button></p>`:''}${open.length?open.map(taskHtml).join(''):'<div class="mut">Пока всё разобрано.</div>'}</div><details class="card"><summary>✅ Выполнено (${done.length})</summary>${done.map(taskHtml).join('')}</details>`}
-function exportData(){const payload={format:'olga-planner-backup-v4.2',exportedAt:new Date().toISOString(),state:S};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download='ezhednevnik-olga-backup-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);toast('Резервная копия создана')}
-function importData(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result);const data=parsed.state||parsed;if(!Array.isArray(data.custom)||!Array.isArray(data.social)||!Array.isArray(data.docs))throw Error('Это не резервная копия ежедневника');if(!confirm('Заменить текущие данные данными из резервной копии? Перед этим рекомендуется экспортировать текущие.'))return;S=Object.assign(def(),data);S.inbox=Array.isArray(S.inbox)?S.inbox:[];S.routines=Array.isArray(S.routines)?S.routines:[];S.mealPlan=S.mealPlan&&typeof S.mealPlan==='object'&&!Array.isArray(S.mealPlan)?S.mealPlan:{};S.recipeCustom=Array.isArray(S.recipeCustom)?S.recipeCustom:[];save();render();toast('Данные восстановлены')}catch(e){alert('Не удалось импортировать файл: '+e.message)}};reader.readAsText(f)}
+
+/* Password-protected portable backup. Password stays in memory; no service or
+   external endpoint receives it. Crypto: PBKDF2-SHA256 + AES-256-GCM. */
+const BACKUP_FORMAT='olga-planner-encrypted-v1';
+const BACKUP_KDF_ITERATIONS=250000;
+function backupPassword(){
+ return document.getElementById('backup_password')?.value||'';
+}
+function backupBase64(bytes){
+ let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.slice(i,i+0x8000));
+ return btoa(binary);
+}
+function backupUnbase64(value){
+ if(typeof value!=='string'||value.length>24000000)throw Error('Неверные данные резервной копии');
+ return Uint8Array.from(atob(value),c=>c.charCodeAt(0));
+}
+async function backupKey(password,salt,iterations){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function backupStateCheck(data){
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Файл не содержит данные ежедневника');
+ for(const k of ['docs','custom','dr','inbox','groceries','calls','kind','gifts','advent']){
+   if(!Array.isArray(data[k]))throw Error('Неверный формат раздела: '+k);
+ }
+ if(data.steps&&!Array.isArray(data.steps)&&typeof data.steps!=='object')throw Error('Неверный формат курса');
+ const clean=Object.create(null);
+ for(const [k,v] of Object.entries(data)){
+  if(k!=='__proto__'&&k!=='constructor'&&k!=='prototype')clean[k]=v;
+ }
+ return Object.assign(def(),clean);
+}
+function backupDownload(object,filename){
+ const blob=new Blob([JSON.stringify(object)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),20000);
+}
+async function createEncryptedBackup(password,state){
+ if(!window.isSecureContext||!crypto?.subtle)throw Error('Шифрование требует защищённого HTTPS-соединения');
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await backupKey(password,salt,BACKUP_KDF_ITERATIONS);
+ const payload={format:'olga-planner-data-v1',exportedAt:new Date().toISOString(),state};
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(payload)));
+ return {format:BACKUP_FORMAT,createdAt:payload.exportedAt,kdf:'PBKDF2-SHA256',iterations:BACKUP_KDF_ITERATIONS,salt:backupBase64(salt),iv:backupBase64(iv),ciphertext:backupBase64(new Uint8Array(cipher))};
+}
+async function openEncryptedBackup(envelope,password){
+ if(envelope.format!==BACKUP_FORMAT||envelope.kdf!=='PBKDF2-SHA256'||envelope.iterations!==BACKUP_KDF_ITERATIONS)throw Error('Формат защищённой копии не поддерживается');
+ const salt=backupUnbase64(envelope.salt),iv=backupUnbase64(envelope.iv);
+ if(salt.length!==16||iv.length!==12)throw Error('Повреждены параметры шифрования');
+ try{
+  const key=await backupKey(password,salt,envelope.iterations);
+  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,backupUnbase64(envelope.ciphertext));
+  const parsed=JSON.parse(new TextDecoder().decode(bytes));
+  if(parsed.format!=='olga-planner-data-v1')throw Error('Неизвестный формат данных');
+  return backupStateCheck(parsed.state);
+ }catch(e){throw Error('Неверный пароль или файл повреждён')}
+}
+async function exportData(){
+ const password=backupPassword();
+ if(password.length<12){alert('Для защищённой копии введи пароль не короче 12 символов. Пароль не сохраняется: без него восстановить копию нельзя.');return false}
+ try{
+  const pack=await createEncryptedBackup(password,S);
+  const filename='ezhednevnik-olgi-zashchishchennaya-kopiya-'+iso(new Date())+'.json';
+  backupDownload(pack,filename);
+  S.backupLastCreatedAt=new Date().toISOString();save();
+  toast('Защищённая копия скачана. Храни пароль отдельно.');
+  return true;
+ }catch(e){alert('Не удалось создать копию: '+e.message);return false}
+}
+async function importData(ev){
+ const file=ev.target.files?.[0];if(!file)return;
+ const password=backupPassword();
+ try{
+  if(file.size>15*1024*1024)throw Error('Слишком большой файл (больше 15 МБ)');
+  const parsed=JSON.parse(await file.text());
+  let candidate;
+  if(parsed.format===BACKUP_FORMAT){
+   if(!password)throw Error('Введи пароль, которым защищена резервная копия');
+   candidate=await openEncryptedBackup(parsed,password);
+  }else if(parsed.format==='olga-planner-backup-v4.2'||(parsed.state&&parsed.state.docs)){
+   if(!password||password.length<12)throw Error('Для безопасного восстановления введи пароль от 12 символов: сначала будет создана защищённая копия текущих записей');
+   candidate=backupStateCheck(parsed.state);
+   if(!confirm('Это старый НЕЗАШИФРОВАННЫЙ файл. Его содержимое может прочитать любой, у кого есть файл. Продолжить восстановление?'))return;
+  }else throw Error('Это не резервная копия ежедневника');
+  if(!confirm('Перед заменой будет скачана ЗАЩИЩЁННАЯ копия текущих записей. Проверь, что у тебя достаточно свободного места для сохранения файла. Продолжить?'))return;
+  const before=await exportData();
+  if(!before)throw Error('Восстановление отменено: не удалось создать защитную копию текущих данных');
+  if(!confirm('Проверь, что предыдущая копия скачалась в «Загрузки». Заменить данные этого браузера импортированными? Изменения другого устройства не объединятся автоматически.'))return;
+  S=candidate;save();render();toast('Данные восстановлены из копии');
+ }catch(e){alert('Не удалось восстановить: '+e.message)}
+ finally{ev.target.value=''}
+}
 
 const FOOD_ALIASES={
  'картошка':['картоф','картош'], 'курица':['куриц','курин'], 'морковь':['морков','морк'], 'лук':['лук','луков'],
@@ -1028,7 +1120,13 @@ function countExamples(){return ['docs','buys','orders','gifts','calls','kind','
 function openCount(){return {doc:(S.docs||[]).filter(x=>!x.done&&x.type!=='Красота'&&!isExampleItem('docs',x)).length,
  beauty:(S.docs||[]).filter(x=>!x.done&&x.type==='Красота'&&!isExampleItem('docs',x)).length+(S.custom||[]).filter(x=>/^💅/.test(x.title||'')).length,
  buy:countActual('buys'),ord:countActual('orders'),gift:countActual('gifts'),call:countActual('calls'),kind:countActual('kind'),soc:countActual('social'),inbox:(S.inbox||[]).filter(x=>!x.done).length,samples:countExamples()}}
-function vSettings(){return '<div class="card"><h3>💾 Резервная копия</h3><p>Данные находятся только в этом браузере. Перед переходом на новое устройство скачай резервную копию.</p><button class="btn g" onclick="exportData()">⬇ Скачать данные JSON</button><p class="mut">В резервной копии могут быть личные сведения.</p></div><div class="card"><h3>♻ Восстановление</h3><p>Импорт заменит текущие данные.</p><input type="file" accept=".json,application/json" onchange="importData(event)"></div><div class="card"><h3>🔔 Напоминания</h3><p>Переключатель находится в верхней части экрана. Уведомления работают только пока файл открыт в браузере.</p></div>'}
+function vSettings(){
+ const last=S.backupLastCreatedAt?new Date(S.backupLastCreatedAt).toLocaleString('ru-RU'):'ещё не создана';
+ return '<div class="card"><h3>🔐 Защищённая резервная копия</h3><p>Все личные данные этого браузера будут сохранены в зашифрованном файле. Пароль используется только при создании и восстановлении, не сохраняется и не отправляется в интернет.</p><p><b>Последняя попытка скачивания:</b> '+safe(last)+'</p><label>Пароль для копии (от 12 символов)<input id="backup_password" type="password" autocomplete="new-password" placeholder="Придумай и запомни длинный пароль" style="width:100%;margin-top:7px"></label><p class="mut">Если забудешь пароль, восстановить защищённую копию будет невозможно. Не используй пароль от GitHub или других сервисов. Файл копии не размещай в открытом репозитории.</p><button class="btn g" onclick="exportData()">⬇ Скачать зашифрованную копию</button></div>'+
+ '<div class="card"><h3>♻ Восстановление и перенос на другое устройство</h3><p>1. На первом устройстве скачай защищённую копию. 2. Передай файл на другое устройство. 3. Открой ежедневник на втором, введи тот же пароль выше и выбери файл. 4. Приложение сначала скачает копию уже имеющихся там записей и спросит разрешение на замену.</p><input type="file" accept=".json,application/json" aria-label="Выбрать резервную копию" onchange="importData(event)"><p class="mut">Это безопасный ручной перенос, а не автоматическая двусторонняя синхронизация. Импорт заменяет данные текущего устройства и не объединяет расходящиеся изменения.</p></div>'+
+ '<div class="card"><h3>🛡️ Защита данных</h3><p>Записи пока хранятся без отдельного пароля в хранилище браузера. Зашифрована только скачанная копия. Не очищай данные браузера до создания резервной копии.</p><p class="mut">В публичной истории GitHub ранее публиковались предустановленные семейные даты и события. Удаление их из текущей версии не удаляет старые коммиты. Для безопасного переноса этих записей из кода в приватное хранилище нужно сначала сохранить копии устройств.</p></div>';
+}
+
 /* ===== v5: семейное планирование, меню, рутины, контент-пайплайн ===== */
 S.routines=Array.isArray(S.routines)?S.routines:[];
 S.mealPlan=S.mealPlan&&typeof S.mealPlan==='object'&&!Array.isArray(S.mealPlan)?S.mealPlan:{};
@@ -1364,7 +1462,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 })();
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-ingredient-recipes-v24';
+  const freshVersion='2026-12-02-encrypted-backup-v25';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
