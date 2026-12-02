@@ -182,13 +182,11 @@ const NY=['Купить ёлку и гирлянды','Подарки родны
 
 const HUSB=['Определить дату и план дня','Подарок: выбрать и купить','Торт: заказать или испечь','Ресторан / романтический ужин — забронировать','Поздравление от малышки (открытка-отпечаток!)','Пригласить гостей / созвон с роднёй'];
 
-const SOCIAL={
-'Академия семьи':['Пост: режим дня малыша — польза или миф','Разбор: как говорить с ребёнком о чувствах в 2,5 года','Опрос: как проводите выходные с детьми','Видео-совет: 3 игры для развития речи','Анонс ближайшего вебинара / вебинара LFK','Пост: «вопрос-ответ» из комментариев'],
-'Детская Афиша Железнодорожного':['Подборка событий на выходные','Куда пойти с малышом в Балашихе: 5 идей','Афиша кружков и секций: куда отдать ребёнка','Репост анонсов садика / библиотеки','Пост о зимних праздниках для детей','Обзор детской площадки или парка'],
-'Мама-юрист. Дети в праве':['Как оформить документы ребёнка через Госуслуги','Права в детском саду: что делать, если...','Разбор: заявление в садик, пошагово','Пост-история из практики','Памятка: выплаты и льготы для семей','Ответ на популярный вопрос подписчиков']};
+const SOCIAL={};
+
 
 /* ===== SEED ===== */
-function seed(){if(S.seeded)return;if(!Array.isArray(S.advent)||!S.advent.length)S.advent=ADVENT.map(t=>({id:uid(),t}));S.seeded=1;save()}
+function seed(){if(S.seeded)return;S.seeded=1;save()}
 seed();
 
 /* Cross-section agenda: render the same stored records in Calendar, Week and Today. */
@@ -618,7 +616,7 @@ function showReminderNotice(messages){
  if(!panel){panel=document.createElement('div');panel.id='reminderPanel';panel.style.cssText='position:fixed;z-index:100;right:12px;bottom:12px;max-width:min(380px,calc(100vw - 24px));background:white;border:1px solid #e4d8c7;border-radius:14px;box-shadow:0 8px 30px #0002;padding:12px 14px;font-size:14px';document.body.appendChild(panel)}
  panel.innerHTML='<b>🔔 Напоминания</b><button style="float:right;border:none;background:none;font-size:19px;cursor:pointer" onclick="this.parentNode.remove()" aria-label="Закрыть">×</button>'+messages.map(x=>'<div style="margin-top:8px">'+safe(x)+'</div>').join('');
 }
-function spouseNext(){const stored=S.fam&&S.fam.spouse;const matching=(S.dr||[]).find(x=>/^(Максимус|муж)$/i.test(x.name||''));return nextBD(stored||(matching&&matching.date)||'')}
+function spouseNext(){const stored=S.fam&&S.fam.spouse;const matching=(S.dr||[]).find(x=>/^муж$/i.test(x.name||''));return nextBD(stored||(matching&&matching.date)||'')}
 remind._seen={};
 setInterval(remind,60000);
 
@@ -908,7 +906,7 @@ function ensureTrainingFollowups(){
  }
  if(modified)save();
 }
-ensureTrainingFollowups();
+/* Existing course follow-ups remain in local data; no auto-seed for new visitors. */
 // TGU admission documents: shared checklist, not an assumption about individual courses.
 function ensureTsuDocumentFollowup(){
  if(!Array.isArray(S.inbox))return;
@@ -917,7 +915,7 @@ function ensureTsuDocumentFollowup(){
  S.inbox.push({id,t:'ТГУ: исправить отклонённые документы — открыть личный кабинет, прочитать комментарии к каждому отклонённому документу, внести исправления и загрузить обновлённые версии. Проверить статус после загрузки.',done:0,due:'',category:'Учёба',priority:'важно',minutes:30,added:'2026-11-15'});
  save();
 }
-ensureTsuDocumentFollowup();
+/* Old local course document task is retained, no auto-seed. */
 function reconcileTrainingStatuses20261201(){
  if(S.trainingStatusesReconciled20261201)return;
  S.inbox.forEach(x=>{
@@ -943,7 +941,7 @@ function ensureMamaLawyerAcademyTalk(){
  S.inbox.push({id,t:'Подготовить выступление от проекта «Мама — юрист. Дети в праве.» для «Академии семьи»',done:0,due:'2026-11-22',category:'Академия семьи',priority:'важно',minutes:60,added:'2026-11-15'});
  save();
 }
-ensureMamaLawyerAcademyTalk();
+/* Older personal reminder remains in S.inbox; public app does not seed it. */
 function ensureAfishaGiveawayReminder(){
  if(!Array.isArray(S.inbox))return;
  const id='afisha-vmeste-giveaway-2026-11-18';
@@ -951,7 +949,7 @@ function ensureAfishaGiveawayReminder(){
  S.inbox.push({id,t:'Детская афиша × Семейный центр «Вместе»: проверить участников розыгрыша (подписки, лайк, репост, комментарий «Хочу на занятие!», открытые страницы) и в 19:00 случайным образом выбрать победителя. Подготовить объявление победителя. Приз: занятие «Чудесные перья птиц», 21 ноября в 14:00, 8+.',done:0,due:'2026-11-18',category:'Детская афиша',priority:'срочно',minutes:30,added:'2026-11-15'});
  save();
 }
-ensureAfishaGiveawayReminder();
+/* Older personal reminder remains in S.inbox; public app does not seed it. */
 function ensureMamaLawyerGiveawayReminder(){
  if(!Array.isArray(S.inbox))return;
  const id='mama-lawyer-giveaway-2026-11-19';
@@ -959,7 +957,7 @@ function ensureMamaLawyerGiveawayReminder(){
  S.inbox.push({id,t:'«Мама — юрист. Дети в праве.»: в 19:00 подвести итоги розыгрыша «Мамино право на спокойствие». Приём заявок до 18.11 включительно. Проверить подписку, репост, комментарий «Участвую!» и тему вопроса, возраст 18+, один шанс на участника. Случайно выбрать победителя, объявить итоги, связаться с победителем и отправить электронный сертификат на один юридический вопрос онлайн (действует 30 дней с момента выдачи; без подготовки документов и сопровождения дела).',done:0,due:'2026-11-19',category:'Мама-юрист',priority:'срочно',minutes:30,added:'2026-11-15'});
  save();
 }
-ensureMamaLawyerGiveawayReminder();
+/* Older personal reminder remains in S.inbox; public app does not seed it. */
 /* Reviewed project follow-ups from past conversations: add once, never reset status
    or re-create a user-deleted item on subsequent page loads. No invented deadlines. */
 /* Existing task lists are device-local. No personal project task auto-insertion. */
@@ -1374,7 +1372,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-private-only-v27';
+  const freshVersion='2026-12-02-privacy-cleanup-v28';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
