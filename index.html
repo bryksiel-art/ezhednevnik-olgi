@@ -120,18 +120,6 @@ let S=load();
 function save(){localStorage.setItem(K,JSON.stringify(S))}
 S.savedLinks=(S.savedLinks&&typeof S.savedLinks==='object')?S.savedLinks:{};
 
-/* User-confirmed Mint Bird appointment. Add once without overwriting an
-   independently saved local booking. Specific service was not provided. */
-function seedMintBirdVisit20261226(){
- if(S.mintBirdVisit20261226Seeded)return;
- if(!Array.isArray(S.custom))S.custom=[];
- const found=S.custom.some(x=>x.date==='2026-12-26'&&String(x.time||'').slice(0,5)==='10:00'&&/mint\s*bird/i.test(x.title||''));
- if(!found)S.custom.push({id:'mint-bird-visit-20261226',title:'Запись — Mint Bird · Балашиха, ул. Колхозная, 6',date:'2026-12-26',time:'10:00'});
- S.mintBirdVisit20261226Seeded=true;save();
-}
-seedMintBirdVisit20261226();
-
-
 /* Remove only the three untouched, undated demo records. Never remove an
    actual appointment with a date, time or user-entered notes. */
 function removeObsoleteAppointmentExamples(){
@@ -150,21 +138,8 @@ function removeObsoleteAppointmentExamples(){
 removeObsoleteAppointmentExamples();
 
 
-const FAMILY_DATES_2026=[{"name":"Дима","date":"2000-11-19","type":"birthday"},{"name":"Максимус","date":"2000-11-28","type":"birthday"},{"name":"Фима","date":"2000-12-16","type":"birthday"},{"name":"Алексей Быстров","date":"2000-01-07","type":"birthday"},{"name":"Свадьба родителей","date":"2000-01-30","type":"anniversary"},{"name":"Брукс","date":"2000-03-12","type":"birthday"},{"name":"Алина Зайцева","date":"2000-03-12","type":"birthday"},{"name":"Ксюша","date":"2000-03-27","type":"birthday"},{"name":"Лена Шпилькова","date":"2000-03-27","type":"birthday"},{"name":"Папа","date":"2000-04-27","type":"birthday"},{"name":"Доченька Алёна","date":"2000-05-03","type":"birthday"},{"name":"Бабушка","date":"2000-05-16","type":"birthday"},{"name":"Дюша","date":"2000-05-24","type":"birthday"},{"name":"Мама","date":"2000-06-21","type":"birthday"},{"name":"Надя","date":"2000-06-26","type":"birthday"},{"name":"Деня","date":"2000-07-01","type":"birthday"},{"name":"Шляхтов Александр Степанович","date":"2000-07-02","type":"birthday"},{"name":"Игорь","date":"2000-07-24","type":"birthday"},{"name":"Саша Колосов","date":"2000-08-08","type":"birthday"},{"name":"Руслан Петров","date":"2000-08-13","type":"birthday"},{"name":"Света","date":"2000-08-16","type":"birthday"},{"name":"Летучев А.А.","date":"2000-08-26","type":"birthday"},{"name":"Оксана Соловьева","date":"2000-09-12","type":"birthday"},{"name":"Веня","date":"2000-09-20","type":"birthday"},{"name":"Катя","date":"2000-09-29","type":"birthday"},{"name":"Даша","date":"2000-10-09","type":"birthday"}];
-function seedFamilyDates2026(){
- if(S.familyDatesSeeded2026)return;
- if(!Array.isArray(S.dr))S.dr=[];
- let changed=false;
- const norm=v=>(v||'').toString().toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/\s+/g,' ').trim();
- FAMILY_DATES_2026.forEach((item,i)=>{
-  const md=item.date.slice(5);
-  if(S.dr.some(x=>norm(x.name)===norm(item.name)&&String(x.date||'').slice(5)===md))return;
-  S.dr.push({id:'familydates-2026-'+String(i+1).padStart(2,'0'),name:item.name,date:item.date,type:item.type});changed=true;
- });
- S.familyDatesSeeded2026=true;
- save();
-}
-seedFamilyDates2026();
+/* Personal birthdays are stored only as private browser records (S.dr). */
+
 
 const uid=()=>Date.now()+''+Math.floor(Math.random()*1e4);
 const MON=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
@@ -566,21 +541,6 @@ function removePrivateRecord(kind,id){
  const key=kind==='court'?'courtCases':'heritageTasks';
  S[key]=S[key].filter(x=>String(x.id)!==String(id));save();render();
 }
-/* Explicitly requested court item. Populate locally once, preserve later edits. */
-function ensureCourtPreparation20261214(){
- if(S.courtPreparationSeeded20261214)return;
- const number='А54-1254/2026';
- let item=S.courtCases.find(x=>String(x.name||'').replace(/№|\s/g,'')===number);
- if(!item){
-  item={id:'court-a54-1254-2026',name:number,t:number,hearing:'',prepare:'Подготовить возражения',prepDue:'2026-12-14',done:0};
-  S.courtCases.push(item);
- }else{
-  if(!item.prepare)item.prepare='Подготовить возражения';
-  if(!item.prepDue)item.prepDue='2026-12-14';
- }
- S.courtPreparationSeeded20261214=true;save();
-}
-ensureCourtPreparation20261214();
 function vCourt(){
  let out='<div class="card"><h3>⚖️ Судебные дела</h3><p class="mut">Номер дела, дата заседания и документы к подготовке. Записи хранятся только на этом устройстве.</p><div class="frm"><input id="private_case" placeholder="Номер дела"><input id="private_hearing" type="datetime-local" aria-label="Дата и время заседания"><textarea id="private_preparation" placeholder="Что подготовить к заседанию"></textarea><button class="add" onclick="addPrivateRecord(\'court\')">＋ Добавить</button></div></div>';
  S.courtCases.forEach(x=>{out+='<div class="card"><h3>Дело '+safe(x.name)+'</h3><label>Дата и время заседания <input type="datetime-local" value="'+safe(x.hearing||'')+'" onchange="updatePrivateRecord(\'court\',\''+safe(x.id)+'\',\'hearing\',this.value)"></label><div class="frm"><label>Подготовить к <input type="date" value="'+safe(x.prepDue||'')+'" onchange="updatePrivateRecord(\'court\',\''+safe(x.id)+'\',\'prepDue\',this.value)"></label></div><p>Что подготовить</p><textarea onchange="updatePrivateRecord(\'court\',\''+safe(x.id)+'\',\'prepare\',this.value)">'+safe(x.prepare||'')+'</textarea><div class="frm"><label><input type="checkbox" '+(x.done?'checked':'')+' onchange="updatePrivateRecord(\'court\',\''+safe(x.id)+'\',\'done\',this.checked?1:0)"> Подготовлено</label><button class="del" onclick="removePrivateRecord(\'court\',\''+safe(x.id)+'\')">✕</button></div></div>'});return out;
@@ -1046,15 +1006,7 @@ function ensureMamaLawyerGiveawayReminder(){
 ensureMamaLawyerGiveawayReminder();
 /* Reviewed project follow-ups from past conversations: add once, never reset status
    or re-create a user-deleted item on subsequent page loads. No invented deadlines. */
-const DIALOG_BACKLOG_20261116=[{"id":"dialog-backlog-20261116-bankrolot-api-next-step","t":"Проверить практический этап подключения БАНКРОЛОТ к данным ЕФРСБ: доступность API, минимальные расходы и безопасное хранение ключей вне чата","category":"БАНКРОЛОТ","minutes":45,"priority":"обычно","done":0,"due":"","added":"2026-11-16"}];
-function reconcileDialogBacklog20261116(){
- if(!Array.isArray(S.inbox))S.inbox=[];
- S.inbox=S.inbox.filter(x=>!String(x.id||'').startsWith('dialog-backlog-20261116-')||x.id==='dialog-backlog-20261116-bankrolot-api-next-step');
- if(!S.inbox.some(x=>x.id==='dialog-backlog-20261116-bankrolot-api-next-step')&&!S.inbox.some(x=>/БАНКРОЛОТ/i.test(x.t||'')&&/ЕФРСБ|API/i.test(x.t||'')))S.inbox.push({...DIALOG_BACKLOG_20261116[0]});
- S.dialogBacklogReviewed20261116=true;S.projectBacklogTrimmed20261116=true;save();
-}
-if(!S.projectBacklogTrimmed20261116)reconcileDialogBacklog20261116();
-
+/* Existing task lists are device-local. No personal project task auto-insertion. */
 S.courseOutcomes=S.courseOutcomes&&typeof S.courseOutcomes==='object'&&!Array.isArray(S.courseOutcomes)?S.courseOutcomes:{};
 function courseOutcome(c){return S.courseOutcomes[c.n]||(c.completed?'completed':c.missed?'missed':'active')}
 function finishCourse(ci){
@@ -1122,7 +1074,8 @@ function openCount(){return {doc:(S.docs||[]).filter(x=>!x.done&&x.type!=='Кр�
  buy:countActual('buys'),ord:countActual('orders'),gift:countActual('gifts'),call:countActual('calls'),kind:countActual('kind'),soc:countActual('social'),inbox:(S.inbox||[]).filter(x=>!x.done).length,samples:countExamples()}}
 function vSettings(){
  const last=S.backupLastCreatedAt?new Date(S.backupLastCreatedAt).toLocaleString('ru-RU'):'ещё не создана';
- return '<div class="card"><h3>🔐 Защищённая резервная копия</h3><p>Все личные данные этого браузера будут сохранены в зашифрованном файле. Пароль используется только при создании и восстановлении, не сохраняется и не отправляется в интернет.</p><p><b>Последняя попытка скачивания:</b> '+safe(last)+'</p><label>Пароль для копии (от 12 символов)<input id="backup_password" type="password" autocomplete="new-password" placeholder="Придумай и запомни длинный пароль" style="width:100%;margin-top:7px"></label><p class="mut">Если забудешь пароль, восстановить защищённую копию будет невозможно. Не используй пароль от GitHub или других сервисов. Файл копии не размещай в открытом репозитории.</p><button class="btn g" onclick="exportData()">⬇ Скачать зашифрованную копию</button></div>'+
+ const migrated=S.privateReferenceTransferV26?'Сохранено в этом браузере '+new Date(S.privateReferenceTransferV26).toLocaleString('ru-RU'):'Будет сохранено при загрузке приложения';
+ return '<div class="card"><h3>🛡️ Личные данные</h3><p><b>Календарь, курсы и рабочие справочники:</b> '+safe(migrated)+'</p><p class="mut">Сначала скачай защищённую резервную копию на устройстве, которым пользуешься. После переноса справочников из публичного кода приложение будет читать их из этого браузера.</p></div><div class="card"><h3>🔐 Защищённая резервная копия</h3><p>Все личные данные этого браузера будут сохранены в зашифрованном файле. Пароль используется только при создании и восстановлении, не сохраняется и не отправляется в интернет.</p><p><b>Последняя попытка скачивания:</b> '+safe(last)+'</p><label>Пароль для копии (от 12 символов)<input id="backup_password" type="password" autocomplete="new-password" placeholder="Придумай и запомни длинный пароль" style="width:100%;margin-top:7px"></label><p class="mut">Если забудешь пароль, восстановить защищённую копию будет невозможно. Не используй пароль от GitHub или других сервисов. Файл копии не размещай в открытом репозитории.</p><button class="btn g" onclick="exportData()">⬇ Скачать зашифрованную копию</button></div>'+
  '<div class="card"><h3>♻ Восстановление и перенос на другое устройство</h3><p>1. На первом устройстве скачай защищённую копию. 2. Передай файл на другое устройство. 3. Открой ежедневник на втором, введи тот же пароль выше и выбери файл. 4. Приложение сначала скачает копию уже имеющихся там записей и спросит разрешение на замену.</p><input type="file" accept=".json,application/json" aria-label="Выбрать резервную копию" onchange="importData(event)"><p class="mut">Это безопасный ручной перенос, а не автоматическая двусторонняя синхронизация. Импорт заменяет данные текущего устройства и не объединяет расходящиеся изменения.</p></div>'+
  '<div class="card"><h3>🛡️ Защита данных</h3><p>Записи пока хранятся без отдельного пароля в хранилище браузера. Зашифрована только скачанная копия. Не очищай данные браузера до создания резервной копии.</p><p class="mut">В публичной истории GitHub ранее публиковались предустановленные семейные даты и события. Удаление их из текущей версии не удаляет старые коммиты. Для безопасного переноса этих записей из кода в приватное хранилище нужно сначала сохранить копии устройств.</p></div>';
 }
@@ -1460,9 +1413,25 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
   // This runs after the original bootstrap, without changing the saved data schema.
   if(document.readyState==='complete')run();else window.addEventListener('load',run,{once:true});
 })();
+
+/* PRIVACY TRANSFER: this device's personal reference content will be saved in
+   localStorage before the public constants are retired. No network calls.
+   Preserve existing local edits, statuses and content. */
+function privacyTransferToLocalV26(){
+ if(S.privateReferenceTransferV26)return;
+ S.privateEventsV26=EVENTS.map(e=>e.slice());
+ S.privateCoursesV26=COURSES.map(c=>({...c,s:Array.isArray(c.s)?c.s.slice():[]}));
+ S.privateHeritageRecipientsV26=HERITAGE_REQUESTS.map(x=>({...x}));
+ S.privateHeritageFoundationsV26=HERITAGE_FOUNDATIONS.map(x=>({...x}));
+ S.privateAdventSourceV26=ADVENT_2026.map(x=>({...x}));
+ S.privateReferenceTransferV26=new Date().toISOString();
+ save();
+}
+privacyTransferToLocalV26();
+
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-02-encrypted-backup-v25';
+  const freshVersion='2026-12-02-local-private-transfer-v26';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
