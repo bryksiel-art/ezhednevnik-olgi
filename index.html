@@ -1562,17 +1562,21 @@ function fmEditCalories(id,field,value){
  save();fmUpdateTotals();
 }
 function fmUpdateTotals(){
- const m=fmState(),totals=[0,0,0],complete=[true,true,true];
- m.days.forEach(d=>d.meals.forEach(meal=>{
-  const c=m.calories[meal.id]||{};
-  ['man','woman','child'].forEach((field,i)=>{
-   const n=Number(c[field]),k=Number(c.kcal);
-   if(c[field]===''||c[field]==null||c.kcal===''||c.kcal==null)complete[i]=false;
-   else if(Number.isFinite(n)&&Number.isFinite(k))totals[i]+=n*k/100;
-  })
- }));
- const box=document.getElementById('fm_totals');
- if(box)box.textContent=['Мужчина','Женщина','Ребёнок'].map((x,i)=>x+': '+Math.round(totals[i])+' ккал'+(complete[i]?'':' (неполный подсчёт)')).join(' · ');
+ const m=fmState(),box=document.getElementById('fm_totals');if(!box)return;
+ let html='';
+ m.days.forEach((day,idx)=>{
+  const totals=[0,0,0],complete=[true,true,true];
+  day.meals.forEach(meal=>{
+   const c=m.calories[meal.id]||{};
+   ['man','woman','child'].forEach((field,i)=>{
+    const grams=c[field],kcal=c.kcal;
+    if(grams===''||grams==null||kcal===''||kcal==null)complete[i]=false;
+    else if(Number.isFinite(Number(grams))&&Number.isFinite(Number(kcal)))totals[i]+=Number(grams)*Number(kcal)/100;
+   });
+  });
+  html+='<div class="v6line"><b>'+fmEscape(day.name)+'</b><div class="mut">'+['Мужчина','Женщина','Ребёнок'].map((name,i)=>name+': '+(complete[i]?Math.round(totals[i])+' ккал':'расчёт не завершён')).join(' · ')+'</div></div>';
+ });
+ box.innerHTML=html+'<p class="mut">В дневные суммы не входят детские завтраки, перекусы и любые напитки или добавки вне таблицы. Это не полный суточный рацион.</p>';
 }
 function fmPortionInputs(id){
  const c=fmState().calories[id]||{};
@@ -1587,7 +1591,7 @@ function vFamilyMenu(){
  let left=0;
  m.shopping.forEach(x=>{const done=!!m.shoppingChecks[x.id];if(!done)left++;out+='<label class="row"><input type="checkbox" '+(done?'checked':'')+' onchange="fmSetCheck(\''+fmEscape(x.id).replace(/'/g,'&#39;')+'\',this.checked)"><span class="txt">'+fmEscape(x.name)+' <span class="mut">'+fmEscape(x.quantity)+'</span><div class="mut">'+fmEscape(x.category)+'</div></span></label>'});
  out+='<p><b>Нужно проверить или купить: '+left+' из '+m.shopping.length+'</b></p><button class="btn g" onclick="fmAddToGroceries()">＋ Недостающее в раздел «Продукты»</button></div>';
- out+='<div class="card"><h3>📊 Калорийность по порциям</h3><p class="mut">Для каждого блюда укажи калории на 100 г готового блюда (по рецепту/этикетке) и вес порции в граммах. Пока поля не заполнены, суммы неполные. Для ребёнка нет цели ограничивать калории.</p><p id="fm_totals"></p></div>';
+ out+='<div class="card"><h3>📊 Калорийность по порциям</h3><p class="mut">Для каждого блюда укажи калории на 100 г готового блюда (по рецепту/этикетке) и вес порции в граммах. Пока поля не заполнены, суммы неполные. Для ребёнка нет цели ограничивать калории.</p><div id="fm_totals"></div></div>';
  m.days.forEach((day,i)=>{
   out+='<details class="card" '+(i===0?'open':'')+'><summary><b>'+fmEscape(day.name)+'</b></summary>';
   day.meals.forEach(meal=>{
