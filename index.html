@@ -1542,14 +1542,15 @@ async function fmImport(ev){
 function fmSetCheck(id,value){fmState().shoppingChecks[id]=!!value;save();render()}
 function fmAddToGroceries(){
  const m=fmState();let added=0;
- const known=new Set((S.groceries||[]).map(x=>String(x.t||'').toLowerCase().trim()));
+ const normalizeItem=t=>String(t||'').split(/\s+[—–]\s+/)[0].toLocaleLowerCase('ru-RU').replace(/ё/g,'е').trim();
+ const known=new Set((S.groceries||[]).map(x=>normalizeItem(x.t)));
  m.shopping.forEach(x=>{
   if(m.shoppingChecks[x.id])return;
   const title=x.name+(x.quantity?' — '+x.quantity:'');
-  if(!known.has(title.toLowerCase().trim())){
+  if(!known.has(normalizeItem(x.name))){
    if(!Array.isArray(S.groceries))S.groceries=[];
    S.groceries.push({id:uid(),t:title,done:0,source:'family-menu'});
-   known.add(title.toLowerCase().trim());added++;
+   known.add(normalizeItem(x.name));added++;
   }
  });
  save();render();toast('Добавлено в «Продукты»: '+added);
