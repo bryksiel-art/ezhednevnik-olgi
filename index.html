@@ -221,7 +221,7 @@ function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
 }
 /* ===== TABS ===== */
-const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['food','🥦','Продукты'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
+const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['food','🥦','Продукты'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
 let cur='home';
 const PRIMARY=['home','week','assistant','inbox','cal'];
 function primaryButton(id,bottom=false){const t=TABS.find(x=>x[0]===id);if(!t)return'';return '<button class="'+(cur===id?'on':'')+'" aria-current="'+(cur===id?'page':'false')+'" onclick="go(\''+id+'\')"><span class="nav-icon">'+t[1]+'</span><span>'+({home:'День',inbox:'Записать',cal:'Календарь'}[id]||t[2])+'</span></button>'}
@@ -1487,7 +1487,124 @@ function plannerIntegrity(){
  const duplicateIds=[];['dr','docs','buys','orders','gifts','groceries','kind','notes','calls','estate','social','custom','inbox','routines'].forEach(k=>{const ids=new Set();(S[k]||[]).forEach(x=>{if(ids.has(String(x.id)))duplicateIds.push(k);ids.add(String(x.id))})});
  return {dataStructuresOk:missing.length===0,missing,duplicateIdSections:[...new Set(duplicateIds)],scheduledEvents:EVENTS.length,courseCards:COURSES.length};
 }
-const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,kind:vKind,buy:v5orders,food:v5food,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
+
+/* Family Menu v34. Imported HTML remains in this device, not in public source. */
+function fmState(){
+ if(!S.familyMenu||typeof S.familyMenu!=='object')S.familyMenu={};
+ const m=S.familyMenu;
+ if(!Array.isArray(m.days))m.days=[];
+ if(!Array.isArray(m.shopping))m.shopping=[];
+ if(!Array.isArray(m.recipes))m.recipes=[];
+ if(!m.calories||typeof m.calories!=='object')m.calories={};
+ if(!m.shoppingChecks||typeof m.shoppingChecks!=='object')m.shoppingChecks={};
+ return m;
+}
+function fmText(node){return node?String(node.textContent||'').replace(/\s+/g,' ').trim():''}
+function fmEscape(v){return safe(String(v==null?'':v))}
+async function fmImport(ev){
+ const file=ev.target.files&&ev.target.files[0];if(!file)return;
+ try{
+  if(file.size>2e6)throw Error('Файл слишком большой');
+  const html=await file.text();
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const sections=[...doc.querySelectorAll('section.day')];
+  if(sections.length!==7||!doc.querySelector('#shopping'))throw Error('Выбери исходный файл «Семейное меню на 7 дней»');
+  const days=sections.map((section,i)=>({
+   name:fmText(section.querySelector('h2')),
+   meals:[...section.querySelectorAll('.meal')].map((meal,j)=>({
+    id:'d'+i+'m'+j,kind:fmText(meal.querySelector('h3')),
+    description:[...meal.querySelectorAll('p')].map(fmText).join(' '),
+    table:[...meal.querySelectorAll('tr')].map(tr=>[...tr.querySelectorAll('td,th')].map(fmText))
+   }))
+  }));
+  const childRows=[...doc.querySelectorAll('#child table tr')].slice(1).map(tr=>[...tr.querySelectorAll('td')].map(fmText));
+  days.forEach((day,i)=>{day.child=childRows[i]||[]});
+  const shopping=[...doc.querySelectorAll('#shopping .card')].flatMap(card=>{
+   const category=fmText(card.querySelector('h3'));
+   return [...card.querySelectorAll('li')].map((li,i)=>{
+    const original=fmText(li),parts=original.split(/\s+[—–]\s+/);
+    return {id:category+':'+i,name:parts[0]||original,quantity:parts.slice(1).join(' — '),category};
+   })
+  });
+  const recipes=[...doc.querySelectorAll('#recipes .recipe')].map((card,i)=>({
+   id:'recipe-'+i,title:fmText(card.querySelector('h3')),
+   yield:fmText(card.querySelector('.yield')),
+   ingredients:[...card.querySelectorAll('h4')].find(x=>fmText(x)==='Ингредиенты')?.nextElementSibling?.querySelectorAll('li'),
+   steps:[...card.querySelectorAll('ol li')].map(fmText)
+  })).map(x=>({...x,ingredients:[...(x.ingredients||[])].map(fmText)}));
+  if(!shopping.length||!recipes.length)throw Error('В файле не найдены покупки или рецепты');
+  if(S.familyMenu&&S.familyMenu.days&&S.familyMenu.days.length&&!confirm('Заменить импортированное меню? Отметки покупок и введённая калорийность будут сохранены.'))return;
+  const m=fmState();m.days=days;m.shopping=shopping;m.recipes=recipes;m.importedAt=new Date().toISOString();
+  save();render();toast('Меню на 7 дней загружено в ежедневник');
+ }catch(e){alert('Не удалось импортировать меню: '+e.message)}
+ finally{ev.target.value=''}
+}
+function fmSetCheck(id,value){fmState().shoppingChecks[id]=!!value;save();render()}
+function fmAddToGroceries(){
+ const m=fmState();let added=0;
+ const known=new Set((S.groceries||[]).map(x=>String(x.t||'').toLowerCase().trim()));
+ m.shopping.forEach(x=>{
+  if(m.shoppingChecks[x.id])return;
+  const title=x.name+(x.quantity?' — '+x.quantity:'');
+  if(!known.has(title.toLowerCase().trim())){
+   if(!Array.isArray(S.groceries))S.groceries=[];
+   S.groceries.push({id:uid(),t:title,done:0,source:'family-menu'});
+   known.add(title.toLowerCase().trim());added++;
+  }
+ });
+ save();render();toast('Добавлено в «Продукты»: '+added);
+}
+function fmEditCalories(id,field,value){
+ const m=fmState(),r=m.calories[id]||(m.calories[id]={});
+ if(!['kcal','man','woman','child'].includes(field))return;
+ r[field]=value===''?'':Math.max(0,Number(value)||0);
+ save();fmUpdateTotals();
+}
+function fmUpdateTotals(){
+ const m=fmState(),totals=[0,0,0],complete=[true,true,true];
+ m.days.forEach(d=>d.meals.forEach(meal=>{
+  const c=m.calories[meal.id]||{};
+  ['man','woman','child'].forEach((field,i)=>{
+   const n=Number(c[field]),k=Number(c.kcal);
+   if(c[field]===''||c[field]==null||c.kcal===''||c.kcal==null)complete[i]=false;
+   else if(Number.isFinite(n)&&Number.isFinite(k))totals[i]+=n*k/100;
+  })
+ }));
+ const box=document.getElementById('fm_totals');
+ if(box)box.textContent=['Мужчина','Женщина','Ребёнок'].map((x,i)=>x+': '+Math.round(totals[i])+' ккал'+(complete[i]?'':' (неполный подсчёт)')).join(' · ');
+}
+function fmPortionInputs(id){
+ const c=fmState().calories[id]||{};
+ const fields=[['kcal','ккал / 100 г'],['man','Мужчина, г'],['woman','Женщина, г'],['child','Ребёнок, г']];
+ return '<div class="v6field" style="flex-wrap:wrap">'+fields.map(([key,label])=>'<label class="v6mut">'+label+' <input style="width:100px" type="number" min="0" step="1" value="'+fmEscape(c[key]??'')+'" oninput="fmEditCalories(\''+id+'\',\''+key+'\',this.value)"></label>').join('')+'</div>';
+}
+function vFamilyMenu(){
+ const m=fmState();
+ if(!m.days.length)return '<div class="card"><h3>🍽 Семейное меню на 7 дней</h3><p>Импортируем твой готовый HTML-план с рецептами, порциями и списком продуктов. Файл читается на устройстве и не отправляется в GitHub.</p><label><b>Загрузить семейное меню (.html)</b><input type="file" accept=".html,text/html" onchange="fmImport(event)"></label><p class="mut">Сделай импорт на компьютере и телефоне по одному разу, пока автоматическая синхронизация не подключена.</p></div>';
+ let out='<div class="card"><h3>🍽 Семейное меню на 7 дней</h3><p class="mut">Данные взяты из твоего файла и хранятся только в этом браузере. Вес порций — готовое блюдо. Калории рассчитываются только после ввода ккал/100 г и веса порции; без этих сведений точные значения неизвестны.</p><label>Заменить план другим HTML-файлом <input type="file" accept=".html,text/html" onchange="fmImport(event)"></label></div>';
+ out+='<div class="card"><h3>🛒 Покупки на неделю</h3><p class="mut">Отметь то, что уже есть дома. Остальное можно добавить в действующий список «Продукты».</p>';
+ let left=0;
+ m.shopping.forEach(x=>{const done=!!m.shoppingChecks[x.id];if(!done)left++;out+='<label class="row"><input type="checkbox" '+(done?'checked':'')+' onchange="fmSetCheck(\''+fmEscape(x.id).replace(/'/g,'&#39;')+'\',this.checked)"><span class="txt">'+fmEscape(x.name)+' <span class="mut">'+fmEscape(x.quantity)+'</span><div class="mut">'+fmEscape(x.category)+'</div></span></label>'});
+ out+='<p><b>Нужно проверить или купить: '+left+' из '+m.shopping.length+'</b></p><button class="btn g" onclick="fmAddToGroceries()">＋ Недостающее в раздел «Продукты»</button></div>';
+ out+='<div class="card"><h3>📊 Калорийность по порциям</h3><p class="mut">Для каждого блюда укажи калории на 100 г готового блюда (по рецепту/этикетке) и вес порции в граммах. Пока поля не заполнены, суммы неполные. Для ребёнка нет цели ограничивать калории.</p><p id="fm_totals"></p></div>';
+ m.days.forEach((day,i)=>{
+  out+='<details class="card" '+(i===0?'open':'')+'><summary><b>'+fmEscape(day.name)+'</b></summary>';
+  day.meals.forEach(meal=>{
+   out+='<div class="v6line"><b>'+fmEscape(meal.kind)+'</b><p>'+fmEscape(meal.description)+'</p>';
+   if(meal.table&&meal.table.length>1)out+='<details><summary>Посмотреть порции из меню</summary><div style="overflow:auto"><table>'+meal.table.map(row=>'<tr>'+row.map(cell=>'<td>'+fmEscape(cell)+'</td>').join('')+'</tr>').join('')+'</table></div></details>';
+   out+=fmPortionInputs(meal.id)+'</div>';
+  });
+  if(day.child&&day.child.length)out+='<div class="v6line"><b>👧 Завтрак и перекусы ребёнка</b><p>'+day.child.slice(1).map(fmEscape).join(' · ')+'</p><p class="mut">Калории детских завтраков и перекусов в сумме выше пока не учитываются.</p></div>';
+  out+='</details>';
+ });
+ out+='<div class="card"><h3>👩‍🍳 Рецепты</h3>';
+ m.recipes.forEach(x=>{out+='<details class="v6line"><summary><b>'+fmEscape(x.title)+'</b></summary><p class="mut">'+fmEscape(x.yield)+'</p><b>Ингредиенты:</b><ul>'+x.ingredients.map(v=>'<li>'+fmEscape(v)+'</li>').join('')+'</ul><b>Приготовление:</b><ol>'+x.steps.map(v=>'<li>'+fmEscape(v)+'</li>').join('')+'</ol></details>'});
+ out+='</div>';
+ requestAnimationFrame(fmUpdateTotals);
+ return out;
+}
+
+const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,kind:vKind,buy:v5orders,food:v5food,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
 function bellToggle(){S.bell=S.bell?0:1;save();const el=document.getElementById('bell');if(el){el.textContent=S.bell?'🔔':'🔕';el.setAttribute('aria-label',S.bell?'Выключить уведомления':'Включить уведомления')}if(!S.bell)document.getElementById('reminderPanel')?.remove();else remind()}
 const n0=new Date();document.getElementById('hdrdate').textContent=nice(iso(n0));
 renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':'🔕';remind();
