@@ -388,6 +388,58 @@ function vGift(){let out='<div class="card"><h3>🎁 Подарки</h3><div cla
  S.gifts.forEach((x,i)=>{out+='<div class="row'+(x.done?' done':'')+'"><input type="checkbox" '+(x.done?'checked':'')+' onchange="tog(\'gifts\','+i+')"><div class="txt"><input value="'+esc(x.t)+'" onchange="edit(\'gifts\','+i+',\'t\',this.value)"><div class="sub"><input class="in-sub" value="'+esc(x.sub||'')+'" placeholder="кому / повод / бюджет" onchange="edit(\'gifts\','+i+',\'sub\',this.value)"></div></div><button class="del" onclick="del(\'gifts\','+i+')">✕</button></div>'});
  out+='<div class="mut" style="margin-top:6px">💡 Даты дней рождения смотрите во вкладке 🎂 ДР — и привязывайте подарок к конкретному человеку.</div></div>';return out}
 
+
+/* Private integrity audit and targeted Advent restoration; no personal defaults in GitHub. */
+function plannerAudit(){
+ const fields=[['advent','🎄 Адвент',31],['privateCoursesV26','🎓 Курсы',13],['privateEventsV26','📅 Календарь',23],['heritageTasks','📜 Наследие',8],['privateHeritageRecipientsV26','📜 Адресаты Наследия',12],['dr','🎂 Даты',26],['docs','🩺 Врачи',5],['inbox','📥 Входящие',14]];
+ let out='<div class="card"><h3>🛟 Проверка сохранности данных</h3><p class="mut">Количество записей по контрольной копии от 2 декабря. Если в разделе меньше записей, это повод проверить его, а не основание молча заменить данные.</p>';
+ fields.forEach(([key,name,n])=>{const current=Array.isArray(S[key])?S[key].length:0;out+='<div class="row"><span class="txt">'+name+'</span><b>'+current+' / '+n+(current<n?' ⚠️':' ✓')+'</b></div>'});
+ const done=(S.adventDone||[]).filter(Boolean).length,prep=(S.adventPrepDone||[]).filter(Boolean).length;
+ out+='<p class="mut">Адвент: выполнено '+done+', подготовлено '+prep+'. В контрольной копии от 2 декабря — по 2 отметки.</p>';
+ out+='<label><b>Восстановить только адвент из объединённой копии JSON</b><input type="file" accept=".json,application/json" onchange="restorePlannerAdvent(event)"></label>';
+ return out+'<p class="mut">Восстановление не затронет курсы, таблетки, покупки, календарь и новые записи.</p></div>';
+}
+async function restorePlannerAdvent(event){
+ const file=event.target.files?.[0];if(!file)return;
+ try{
+  if(file.size>15e6)throw Error('Файл слишком большой');
+  const obj=JSON.parse(await file.text());
+  let state;
+  if(obj.format==='olga-planner-backup-v4.2')state=backupStateCheck(obj.state);
+  else if(obj.format===BACKUP_FORMAT){const pw=backupPassword();if(!pw)throw Error('Сначала введи прежний пароль в «Мои данные»');state=await openEncryptedBackup(obj,pw)}
+  else throw Error('Нужен файл резервной копии ежедневника');
+  const source=state.advent||[];
+  if(source.length<31||!source.slice(0,31).every((x,i)=>x?.t&&(x.day===i+1||x.id==='advent2026-'+(i+1))))throw Error('В копии нет полного адвента на 31 день');
+  if(!confirm('Восстановить недостающие дни адвента из файла, сохранив твои изменения и все выполненные отметки?'))return;
+  if(!await exportData())throw Error('Не удалось сохранить копию текущего состояния');
+  const existing=Array.isArray(S.advent)?S.advent:[];
+  S.advent=source.slice(0,31).map((src,i)=>{
+   const own=existing.find(x=>x&&(x.id===src.id||Number(x.day)===i+1));
+   return own&&own.t&&own.guide&&own.materials?.length?own:src;
+  });
+  for(const key of ['adventDone','adventPrepDone']){
+   const a=S[key]||[],b=state[key]||[];
+   S[key]=Array.from({length:31},(_,i)=>Boolean(a[i]||b[i]));
+  }
+  S.advent2026Seeded=true;
+  if(!S.privateAdventSourceV26?.length)S.privateAdventSourceV26=state.privateAdventSourceV26||[];
+  save();render();toast('31 день адвента восстановлен');
+ }catch(e){alert('Не удалось восстановить адвент: '+e.message)}
+ finally{event.target.value=''}
+}
+function autoRepairAdventFromPrivateSource(){
+ const a=S.advent||[];
+ if(a.length>=31&&a.slice(0,31).every(x=>x?.t))return;
+ const src=S.privateAdventSourceV26||[];
+ if(src.length!==31||!src.every((x,i)=>Number(x.day)===i+1&&(x.title||x.t)))return;
+ S.advent=src.map((x,i)=>{
+  const old=a.find(y=>y&&(y.id==='advent2026-'+(i+1)||Number(y.day)===i+1));
+  return old&&old.t&&old.guide&&old.materials?.length?old:{id:'advent2026-'+(i+1),t:x.title||x.t,materials:x.materials||[],guide:x.guide||'',prepBy:x.prepBy||'',day:i+1};
+ });
+ S.advent2026Seeded=true;save();
+}
+autoRepairAdventFromPrivateSource();
+
 /* ===== ПРАЗДНИКИ ===== */
 function vFest(){
  let out='';
@@ -404,6 +456,7 @@ function vFest(){
   out+='<div style="margin-top:8px"><label><input type="checkbox" '+(done?'checked':'')+' onchange="togAdv('+i+')"> Задание выполнено</label></div>';
   out+='<div class="frm"><input aria-label="Изменить задание" value="'+safe(x.t)+'" onchange="editAdv('+i+',this.value)"></div></details>';
  });
+ if((S.advent||[]).length<31)out+='<div class="qitem"><b>⚠️ Адвент не заполнен</b><p>Открой «Мои данные» и загрузи объединённую копию для восстановления только адвента.</p><button class="btn" onclick="go(\'settings\')">Перейти к восстановлению</button></div>';
  out+='<p class="mut">Заданий выполнено: '+S.adventDone.slice(0,31).filter(Boolean).length+' из 31. Материалы для подготовки указаны в каждом дне.</p></div>';
  return out}
 function togNy(i){S.ny[i].done=S.ny[i].done?0:1;save();render()}
@@ -1767,7 +1820,7 @@ function phoneDownloadCalendar(){
  setTimeout(()=>URL.revokeObjectURL(url),12000);
  toast('Скачан календарный файл: '+rows.filter(x=>x==='BEGIN:VEVENT').length+' записей');
 }
-function vPhoneSettings(){return phoneNoticesPanel()+vSettings()}
+function vPhoneSettings(){return plannerAudit()+phoneNoticesPanel()+vSettings()}
 
 
 /* Private cycle and prescription-taking tracker. Data stays in local browser
