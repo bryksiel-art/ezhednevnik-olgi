@@ -1601,11 +1601,19 @@ const FM_CHILD_NEEDS=[
 ];
 function fmFoodKey(t){return String(t||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim()}
 function fmDayProducts(dayIndex){
- const m=fmState(),items=[],ids=new Set();
+ const m=fmState(),items=[],byName=new Map();
  const add=(name,quantity,context)=>{
   const key=fmFoodKey(name);
-  if(!key||ids.has(key))return;
-  ids.add(key);items.push({id:'day'+dayIndex+':'+key,name,quantity:quantity||'',context});
+  if(!key)return;
+  const detail=quantity?quantity+' ('+context+')':context;
+  if(byName.has(key)){
+   const existing=byName.get(key);
+   if(!existing.details.includes(detail))existing.details.push(detail);
+   existing.quantity=existing.details.join('; ');
+   return;
+  }
+  const item={id:'day'+dayIndex+':'+key,name,quantity:detail,context,details:[detail]};
+  byName.set(key,item);items.push(item);
  };
  (FM_PREP_DAYS[dayIndex]||[]).forEach(i=>{
   const recipe=m.recipes[i];if(!recipe)return;
