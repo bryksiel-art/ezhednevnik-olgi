@@ -1810,7 +1810,7 @@ function cycleAddMedication(){
  const c=cycleState();c.medications.push({id:uid(),name,time,start,end,active:true});
  save();render();toast('Расписание добавлено; фактический приём отмечай вручную');
 }
-function cycleMedicationActive(m,day){return m.active!==false&&day>=m.start&&(!m.end||day<=m.end)}
+function cycleMedicationActive(m,day){return day>=m.start&&(!m.end||day<=m.end)}
 function cycleTakeKey(id,day){return id+'|'+day}
 function cycleSetTaken(id,day,value){
  const c=cycleState(),m=c.medications.find(x=>String(x.id)===String(id));
@@ -1860,7 +1860,7 @@ function cycleCalendar(){
  for(let day=1;day<=length;day++){
   const date=c.viewMonth+'-'+String(day).padStart(2,'0');
   const bleeding=c.periods.some(p=>date>=p.start&&date<=(p.end||p.start));
-  const medicine=c.medications.some(m=>cycleMedicationActive(m,date));
+  const medicine=c.medications.some(m=>cycleMedicationActive(m,date)&&m.active!==false);
   const taken=c.medications.some(m=>cycleMedicationActive(m,date)&&c.taken[cycleTakeKey(m.id,date)]);
   const today=date===iso(new Date());
   html+='<div title="'+date+'" style="border:1px solid '+(today?'#bb7550':'#e9dfd4')+';border-radius:8px;min-height:44px;text-align:center;padding:5px 1px;background:'+(bleeding?'#fae3e7':'#fff')+'"><b>'+day+'</b><div style="font-size:11px">'+(bleeding?'●':'')+(medicine?(taken?' ✓':' ◦'):'')+'</div></div>';
@@ -1920,7 +1920,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-11-notification-export-v36';
+  const freshVersion='2026-12-11-cycle-and-medication-v37';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
