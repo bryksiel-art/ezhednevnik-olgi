@@ -221,7 +221,7 @@ function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
 }
 /* ===== TABS ===== */
-const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['kind','👧','Садик'],['food','🥦','Продукты'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
+const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['cycle','🌸','Цикл и таблетки'],['kind','👧','Садик'],['food','🥦','Продукты'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
 let cur='home';
 const PRIMARY=['home','week','assistant','inbox','cal'];
 function primaryButton(id,bottom=false){const t=TABS.find(x=>x[0]===id);if(!t)return'';return '<button class="'+(cur===id?'on':'')+'" aria-current="'+(cur===id?'page':'false')+'" onclick="go(\''+id+'\')"><span class="nav-icon">'+t[1]+'</span><span>'+({home:'День',inbox:'Записать',cal:'Календарь'}[id]||t[2])+'</span></button>'}
@@ -1769,7 +1769,126 @@ function phoneDownloadCalendar(){
 }
 function vPhoneSettings(){return phoneNoticesPanel()+vSettings()}
 
-const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vPhoneSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,kind:vKind,buy:v5orders,food:v5food,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
+
+/* Private cycle and prescription-taking tracker. Data stays in local browser
+   storage, participates in the existing user-controlled backup, and is never
+   inserted as sample data in the public repository. */
+function cycleState(){
+ if(!S.cycleDiary||typeof S.cycleDiary!=='object'||Array.isArray(S.cycleDiary))S.cycleDiary={};
+ const c=S.cycleDiary;
+ if(!Array.isArray(c.periods))c.periods=[];
+ if(!Array.isArray(c.medications))c.medications=[];
+ if(!c.taken||typeof c.taken!=='object'||Array.isArray(c.taken))c.taken={};
+ if(!c.viewMonth||!/^\d{4}-\d{2}$/.test(c.viewMonth))c.viewMonth=iso(new Date()).slice(0,7);
+ return c;
+}
+function cycleValidDay(d){return /^\d{4}-\d{2}-\d{2}$/.test(d||'')&&!Number.isNaN(Date.parse(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d}
+function cycleAdvance(d,n){const dt=new Date(d+'T12:00:00Z');dt.setUTCDate(dt.getUTCDate()+n);return dt.toISOString().slice(0,10)}
+function cycleDuration(a,b){return Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/86400000)+1}
+function cycleSavePeriod(){
+ const start=document.getElementById('cy_start')?.value,end=document.getElementById('cy_end')?.value||'';
+ if(!cycleValidDay(start)||end&&(!cycleValidDay(end)||end<start)){alert('Проверь даты начала и окончания');return}
+ if(end&&cycleDuration(start,end)>40){alert('Проверь даты: указан период больше 40 дней');return}
+ const c=cycleState(),old=c.periods.find(x=>x.start===start);
+ if(old){if(!confirm('Запись с такой датой начала уже есть. Обновить дату окончания?'))return;old.end=end}
+ else c.periods.push({id:uid(),start,end});
+ c.periods.sort((a,b)=>a.start.localeCompare(b.start));c.viewMonth=start.slice(0,7);
+ save();render();toast('Запись о менструации сохранена');
+}
+function cycleDeletePeriod(id){
+ if(!confirm('Удалить эту запись о менструации?'))return;
+ const c=cycleState();c.periods=c.periods.filter(x=>String(x.id)!==String(id));save();render();
+}
+function cycleAddMedication(){
+ const name=(document.getElementById('cy_medname')?.value||'').trim();
+ const time=document.getElementById('cy_medtime')?.value||'';
+ const start=document.getElementById('cy_medstart')?.value||'';
+ const end=document.getElementById('cy_medend')?.value||'';
+ if(!name||name.length>120||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!cycleValidDay(start)||end&&(!cycleValidDay(end)||end<start)){
+  alert('Введи название препарата, время и корректную дату начала. Дата окончания необязательна.');return
+ }
+ const c=cycleState();c.medications.push({id:uid(),name,time,start,end,active:true});
+ save();render();toast('Расписание добавлено; фактический приём отмечай вручную');
+}
+function cycleMedicationActive(m,day){return m.active!==false&&day>=m.start&&(!m.end||day<=m.end)}
+function cycleTakeKey(id,day){return id+'|'+day}
+function cycleSetTaken(id,day,value){
+ const c=cycleState(),m=c.medications.find(x=>String(x.id)===String(id));
+ if(!m||!cycleMedicationActive(m,day)||day>iso(new Date()))return;
+ const key=cycleTakeKey(id,day);
+ if(value)c.taken[key]={takenAt:new Date().toISOString()};
+ else delete c.taken[key];
+ save();render();
+}
+function cycleToggleMedication(id){
+ const c=cycleState(),m=c.medications.find(x=>String(x.id)===String(id));if(!m)return;
+ m.active=m.active===false;save();render();
+}
+function cycleDeleteMedication(id){
+ if(!confirm('Удалить расписание препарата и все отметки о его приёме?'))return;
+ const c=cycleState();c.medications=c.medications.filter(x=>String(x.id)!==String(id));
+ Object.keys(c.taken).forEach(k=>{if(k.startsWith(id+'|'))delete c.taken[k]});
+ save();render();
+}
+function cycleMonthShift(n){
+ const c=cycleState(),[y,m]=c.viewMonth.split('-').map(Number);
+ const next=new Date(Date.UTC(y,m-1+n,1));c.viewMonth=next.toISOString().slice(0,7);
+ save();render();
+}
+function cyclePrediction(){
+ const periods=cycleState().periods.map(x=>x.start).sort();
+ if(periods.length<2)return '';
+ const spans=[];
+ for(let i=1;i<periods.length;i++){
+  const diff=cycleDuration(periods[i-1],periods[i])-1;
+  if(diff>=15&&diff<=90)spans.push(diff);
+ }
+ if(!spans.length)return '';
+ const last=periods[periods.length-1],recent=spans.slice(-6);
+ const mean=Math.round(recent.reduce((a,b)=>a+b,0)/recent.length);
+ const future=cycleAdvance(last,mean);
+ return '<p class="mut">Ориентировочная следующая дата: <b>'+safe(future.split('-').reverse().join('.'))+'</b> (средний интервал '+mean+' дн. по записям). Это лишь календарная оценка, не метод контрацепции и не медицинский прогноз.</p>';
+}
+function cycleCalendar(){
+ const c=cycleState(),[yy,mm]=c.viewMonth.split('-').map(Number);
+ const first=new Date(Date.UTC(yy,mm-1,1)),length=new Date(Date.UTC(yy,mm,0)).getUTCDate();
+ const offset=(first.getUTCDay()+6)%7,days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+ let html='<div class="v6flex"><button class="btn" onclick="cycleMonthShift(-1)">‹</button><b>'+safe(first.toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'}))+'</b><button class="btn" onclick="cycleMonthShift(1)">›</button></div>';
+ html+='<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:12px">';
+ days.forEach(d=>html+='<span class="mut" style="text-align:center;font-size:12px">'+d+'</span>');
+ for(let n=0;n<offset;n++)html+='<span></span>';
+ for(let day=1;day<=length;day++){
+  const date=c.viewMonth+'-'+String(day).padStart(2,'0');
+  const bleeding=c.periods.some(p=>date>=p.start&&date<=(p.end||p.start));
+  const medicine=c.medications.some(m=>cycleMedicationActive(m,date));
+  const taken=c.medications.some(m=>cycleMedicationActive(m,date)&&c.taken[cycleTakeKey(m.id,date)]);
+  const today=date===iso(new Date());
+  html+='<div title="'+date+'" style="border:1px solid '+(today?'#bb7550':'#e9dfd4')+';border-radius:8px;min-height:44px;text-align:center;padding:5px 1px;background:'+(bleeding?'#fae3e7':'#fff')+'"><b>'+day+'</b><div style="font-size:11px">'+(bleeding?'●':'')+(medicine?(taken?' ✓':' ◦'):'')+'</div></div>';
+ }
+ return html+'</div><p class="mut" style="font-size:12px">● Менструация · ✓ приём отмечен · ◦ препарат запланирован. При нескольких препаратах значок ✓ означает, что отмечен хотя бы один приём.</p>';
+}
+function vCycleDiary(){
+ const c=cycleState(),today=iso(new Date());
+ let out='<div class="card"><h3>🌸 Дневник менструального цикла</h3><p class="mut">Личные записи остаются в браузере этого устройства и входят в резервную копию ежедневника. Календарь и отметки приёма препаратов не передаются в открытый GitHub.</p>'+cycleCalendar()+cyclePrediction()+'</div>';
+ out+='<div class="card"><h3>📅 Записать менструацию</h3><p class="mut">Дата начала и, когда станет известна, дата окончания. Симптомы и интенсивность выделений не собираются.</p><div class="v6field"><label>Начало <input type="date" id="cy_start"></label><label>Окончание (необязательно) <input type="date" id="cy_end"></label></div><button class="btn g" onclick="cycleSavePeriod()">＋ Сохранить даты</button>';
+ [...c.periods].reverse().forEach(x=>out+='<div class="row"><span class="txt">'+safe(x.start)+' — '+safe(x.end||'окончание пока не указано')+'</span><button class="mini" onclick="cycleDeletePeriod(\''+safe(x.id)+'\')">Удалить</button></div>');
+ out+='</div>';
+ out+='<div class="card"><h3>💊 Приём гормональных таблеток</h3><p class="mut">Запиши назначенное врачом расписание. Напоминания о таблетках при закрытом браузере пока не работают; галочки фиксируют только фактически подтверждённый приём. При пропуске не меняй схему самостоятельно — следуй инструкции к препарату или назначению врача.</p><div class="v6field"><label>Название <input type="text" id="cy_medname" placeholder="Название препарата" maxlength="120"></label><label>Время <input type="time" id="cy_medtime" value="09:00"></label></div><div class="v6field"><label>Начало приёма <input type="date" id="cy_medstart" value="'+today+'"></label><label>Окончание (необязательно) <input type="date" id="cy_medend"></label></div><button class="btn g" onclick="cycleAddMedication()">＋ Добавить расписание</button>';
+ const dates=[-2,-1,0].map(n=>cycleAdvance(today,n));
+ c.medications.forEach(m=>{
+  out+='<div class="v6line"><b>'+safe(m.name)+'</b><div class="mut">'+safe(m.time)+' · с '+safe(m.start)+(m.end?' по '+safe(m.end):'')+(m.active===false?' · приостановлено':'')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">';
+  dates.forEach(date=>{
+   if(!cycleMedicationActive(m,date))return;
+   const taken=!!c.taken[cycleTakeKey(m.id,date)];
+   out+='<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" '+(taken?'checked':'')+' onchange="cycleSetTaken(\''+safe(m.id)+'\',\''+date+'\',this.checked)">'+safe(date.slice(5).split('-').reverse().join('.'))+' · '+(taken?'Принято':'Не отмечено')+'</label>';
+  });
+  out+='</div><div class="v6field"><button class="mini" onclick="cycleToggleMedication(\''+safe(m.id)+'\')">'+(m.active===false?'Возобновить':'Приостановить')+'</button><button class="mini" onclick="cycleDeleteMedication(\''+safe(m.id)+'\')">Удалить</button></div></div>';
+ });
+ if(!c.medications.length)out+='<p class="mut">Пока нет сохранённых расписаний.</p>';
+ return out+'</div>';
+}
+
+const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vPhoneSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,cycle:vCycleDiary,kind:vKind,buy:v5orders,food:v5food,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
 function bellToggle(){S.bell=S.bell?0:1;save();const el=document.getElementById('bell');if(el){el.textContent=S.bell?'🔔':'🔕';el.setAttribute('aria-label',S.bell?'Выключить уведомления':'Включить уведомления')}if(!S.bell)document.getElementById('reminderPanel')?.remove();else remind()}
 const n0=new Date();document.getElementById('hdrdate').textContent=nice(iso(n0));
 renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':'🔕';remind();
