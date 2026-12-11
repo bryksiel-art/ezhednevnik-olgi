@@ -1,5 +1,5 @@
 // v2: resilient app-shell pre-cache, fresh-network fallback and offline navigation.
-const CACHE = 'olga-planner-shell-v35-daily-shopping';
+const CACHE = 'olga-planner-shell-v36-notification-export';
 const SHELL = ['./', './index.html', './manifest.webmanifest'];
 const OPTIONAL = ['./icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './voice-192.png'];
 
@@ -40,5 +40,15 @@ self.addEventListener('fetch', event => {
       }
       return new Response('Нет подключения', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
+  })());
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const url=new URL('./',self.registration.scope).href;
+    const windows=await clients.matchAll({type:'window',includeUncontrolled:true});
+    const existing=windows.find(c=>c.url.startsWith(self.registration.scope));
+    if(existing){await existing.focus();return}
+    await clients.openWindow(url);
   })());
 });
