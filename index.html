@@ -391,13 +391,47 @@ function vGift(){let out='<div class="card"><h3>🎁 Подарки</h3><div cla
 
 /* Private integrity audit and targeted Advent restoration; no personal defaults in GitHub. */
 function plannerAudit(){
- const fields=[['advent','🎄 Адвент',31],['privateCoursesV26','🎓 Курсы',13],['privateEventsV26','📅 Календарь',23],['heritageTasks','📜 Наследие',8],['privateHeritageRecipientsV26','📜 Адресаты Наследия',12],['dr','🎂 Даты',26],['docs','🩺 Врачи',5],['inbox','📥 Входящие',14]];
- let out='<div class="card"><h3>🛟 Проверка сохранности данных</h3><p class="mut">Количество записей по контрольной копии от 2 декабря. Если в разделе меньше записей, это повод проверить его, а не основание молча заменить данные.</p>';
- fields.forEach(([key,name,n])=>{const current=Array.isArray(S[key])?S[key].length:0;out+='<div class="row"><span class="txt">'+name+'</span><b>'+current+' / '+n+(current<n?' ⚠️':' ✓')+'</b></div>'});
- const done=(S.adventDone||[]).filter(Boolean).length,prep=(S.adventPrepDone||[]).filter(Boolean).length;
- out+='<p class="mut">Адвент: выполнено '+done+', подготовлено '+prep+'. В контрольной копии от 2 декабря — по 2 отметки.</p>';
- out+='<label><b>Восстановить только адвент из объединённой копии JSON</b><input type="file" accept=".json,application/json" onchange="restorePlannerAdvent(event)"></label>';
- return out+'<p class="mut">Восстановление не затронет курсы, таблетки, покупки, календарь и новые записи.</p></div>';
+ const sets=[
+  ['advent','🎄 Адвент — задания'],['privateCoursesV26','🎓 Курсы'],['privateEventsV26','📅 Календарь'],
+  ['heritageTasks','📜 Наследие — задачи'],['privateHeritageRecipientsV26','📜 Наследие — адресаты'],
+  ['dr','🎂 Семейные даты'],['docs','🩺 Врачи и записи'],['inbox','📥 Входящие'],
+  ['kind','👧 Садик'],['groceries','🥦 Продукты'],['custom','🗓️ Личные события']
+ ];
+ const problems=[], a=Array.isArray(S.advent)?S.advent:[];
+ if(a.length!==31||a.some((x,i)=>!x?.t||!x?.guide||!Array.isArray(x.materials)||!x.materials.length||Number(x.day)!==i+1))problems.push('Адвент: нет полного набора из 31 задания с инструкциями');
+ for(const k of ['adventDone','adventPrepDone'])if(!Array.isArray(S[k])||S[k].length!==31)problems.push(k+': повреждён формат отметок');
+ if(!Array.isArray(S.privateCoursesV26))problems.push('Курсы: список отсутствует');
+ if(!Array.isArray(S.privateEventsV26))problems.push('Календарь: список отсутствует');
+ const arrays=['docs','kind','dr','inbox','groceries','calls','social','custom','heritageTasks','advent'];
+ arrays.forEach(key=>{
+  const rows=S[key];
+  if(!Array.isArray(rows)){problems.push(key+': ожидался список');return}
+  const ids=new Set();
+  rows.forEach(x=>{
+   if(x&&x.id!=null){
+    const id=String(x.id);
+    if(ids.has(id))problems.push(key+': повторяется идентификатор');
+    ids.add(id);
+   }
+  });
+ });
+ if(S.familyMenu){
+  if(!Array.isArray(S.familyMenu.days)||S.familyMenu.days.length!==7)problems.push('Семейное меню: неполный план на 7 дней');
+  if(!Array.isArray(S.familyMenu.recipes)||!S.familyMenu.recipes.length)problems.push('Семейное меню: отсутствуют рецепты');
+ }
+ if(S.cycleDiary&&(!Array.isArray(S.cycleDiary.periods)||!Array.isArray(S.cycleDiary.medications)))problems.push('Цикл и таблетки: неверный формат данных');
+ let out='<div class="card"><h3>🛟 Проверка сохранности разделов</h3>';
+ out+='<p class="mut">Проверка выполняется по данным именно этого браузера. Завершённые или специально удалённые записи не считаются потерянными только из-за уменьшения количества.</p>';
+ out+='<p><b>'+(problems.length?'⚠️ Найдены несоответствия: '+problems.length:'✓ Основные структуры заполнены корректно')+'</b></p>';
+ problems.forEach(msg=>out+='<div class="qitem">⚠️ '+safe(msg)+'</div>');
+ sets.forEach(([key,name])=>{
+  const count=Array.isArray(S[key])?S[key].length:'нет данных';
+  out+='<div class="row"><span class="txt">'+name+'</span><b>'+safe(count)+'</b></div>';
+ });
+ out+='<p class="mut">Адвент: '+(S.adventDone||[]).filter(Boolean).length+' выполнено, '+(S.adventPrepDone||[]).filter(Boolean).length+' подготовлено.</p>';
+ out+='<p class="mut">Семейное меню: '+(S.familyMenu?.days?.length||0)+' дней, '+(S.familyMenu?.recipes?.length||0)+' рецептов. Дневник цикла: '+(S.cycleDiary?.periods?.length||0)+' периодов; расписаний препаратов: '+(S.cycleDiary?.medications?.length||0)+'.</p>';
+ out+='<label><b>Восстановить только адвент из собственной резервной копии JSON (если он действительно повреждён)</b><input type="file" accept=".json,application/json" onchange="restorePlannerAdvent(event)"></label>';
+ return out+'<p class="mut">Восстановление не затронет другие разделы. Эта проверка не сверяет компьютер и телефон друг с другом: до облачной синхронизации они хранят разные локальные базы.</p></div>';
 }
 async function restorePlannerAdvent(event){
  const file=event.target.files?.[0];if(!file)return;
