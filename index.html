@@ -1686,7 +1686,90 @@ function vFamilyMenu(){
  return out;
 }
 
-const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,kind:vKind,buy:v5orders,food:v5food,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
+
+/* Phone reminders v36: native notification diagnostics and standards-based ICS
+   export. Scheduled notifications after closing the page still require an
+   authorized server push service or native Android alarms. */
+function phoneNoticesPanel(){
+ const supported='Notification' in window&&'serviceWorker' in navigator;
+ const status=!supported?'не поддерживаются этим браузером':Notification.permission==='granted'?'разрешены':Notification.permission==='denied'?'заблокированы':'ещё не разрешены';
+ return '<div class="card"><h3>📲 Уведомления телефона</h3>'+
+ '<p><b>Системные уведомления:</b> '+status+'.</p>'+
+ '<p class="mut">Проверь, разрешены ли всплывающие уведомления на Samsung. Тест появится вне страницы, но не означает, что регулярная доставка при закрытом браузере уже настроена.</p>'+
+ '<button class="btn g" onclick="phoneNoticeTest()">🔔 Проверить уведомление на телефоне</button>'+
+ '<h3 style="margin-top:16px">📅 Напоминания вне браузера — через календарь</h3>'+
+ '<p class="mut">Скачай календарный файл с будущими записями, делами и сроками. После импорта в календарь телефона уведомления приходят силами приложения календаря. Новые изменения в ежедневнике пока не передаются туда автоматически, повторный импорт может создавать дубли.</p>'+
+ '<button class="btn" onclick="phoneDownloadCalendar()">⬇ Скачать напоминания для календаря</button>'+
+ '<p class="mut">В файле будут названия личных дел. Не публикуй его. В календаре проверь разрешения на уведомления и время напоминания. Для дел без указанного времени используется 09:00 по Москве.</p>'+
+ '<p class="mut"><b>Автоматическая доставка при закрытом ежедневнике:</b> ещё не подключена. Для Web Push нужен защищённый сервер отправки и одноразовая регистрация телефона.</p></div>';
+}
+async function phoneNoticeTest(){
+ try{
+  if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Этот браузер не поддерживает необходимые функции');
+  let permission=Notification.permission;
+  if(permission==='default')permission=await Notification.requestPermission();
+  if(permission!=='granted')throw Error('Разрешение не предоставлено. Проверь настройки уведомлений Chrome и Android');
+  const reg=await navigator.serviceWorker.ready;
+  await reg.showNotification('🔔 Ежедневник Ольги — проверка',{
+    body:'Системные уведомления разрешены. Это проверка, а не работающие фоновые напоминания.',
+    tag:'olga-planner-test',icon:'./icon-192.png',badge:'./icon-192.png',
+    data:{url:'./'}
+  });
+  toast('Тестовое уведомление отправлено в систему Android');
+  if(cur==='settings')render();
+ }catch(e){alert('Проверка уведомлений: '+e.message)}
+}
+function phoneICSEscape(x){
+ return String(x==null?'':x).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+}
+function phoneICSDate(date,time){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return null;
+ const hhmm=/^([01]\d|2[0-3]):[0-5]\d$/.test(time||'')?time:'09:00';
+ return date.replace(/-/g,'')+'T'+hhmm.replace(':','')+'00';
+}
+function phoneICSNext(dateTime){
+ const Y=Number(dateTime.slice(0,4)),M=Number(dateTime.slice(4,6))-1,D=Number(dateTime.slice(6,8)),
+ h=Number(dateTime.slice(9,11)),m=Number(dateTime.slice(11,13));
+ const d=new Date(Date.UTC(Y,M,D,h,m+30,0));
+ return d.toISOString().replace(/[-:]/g,'').slice(0,15);
+}
+function phoneDownloadCalendar(){
+ const rows=[],now=iso(new Date()),created=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+ const ids=new Set();
+ const add=(id,date,time,title,category)=>{
+  if(!date||date<now||!title)return;
+  const start=phoneICSDate(date,time);if(!start||ids.has(id))return;ids.add(id);
+  const event=[
+   'BEGIN:VEVENT','UID:olga-'+String(id).replace(/[^a-zA-Z0-9_-]/g,'-')+'@local.planner',
+   'DTSTAMP:'+created,'DTSTART;TZID=Europe/Moscow:'+start,
+   'DTEND;TZID=Europe/Moscow:'+phoneICSNext(start),
+   'SUMMARY:'+phoneICSEscape(title),
+   'DESCRIPTION:'+phoneICSEscape('Ежедневник Ольги · '+category),
+   'BEGIN:VALARM','ACTION:DISPLAY',
+   'DESCRIPTION:'+phoneICSEscape(title),
+   'TRIGGER:'+(time?'-PT30M':'-PT0M'),'END:VALARM',
+   'END:VEVENT'
+  ];
+  rows.push(...event);
+ };
+ (S.docs||[]).filter(x=>!x.done).forEach(x=>add('doctor-'+x.id,x.date,x.time,x.t,'Врачи и записи'));
+ (S.inbox||[]).filter(x=>!x.done).forEach(x=>add('task-'+x.id,x.due,x.time,x.t,'Дела'));
+ (S.custom||[]).forEach(x=>add('custom-'+x.id,x.date,x.time,x.title,'События'));
+ (S.courtCases||[]).filter(x=>!x.done).forEach(x=>add('court-prep-'+x.id,x.prepDue,'','Подготовить документы: '+(x.name||x.t),'Судебные дела'));
+ (S.privateEventsV26||[]).forEach((e,i)=>add('calendar-'+i,e[0],e[1],e[3],'Календарь'));
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Olga Planner//Reminders Export//RU',
+ 'CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Ежедневник Ольги',...rows,'END:VCALENDAR'];
+ if(!rows.length){alert('Нет будущих событий с датами для экспорта');return}
+ const blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='ezhednevnik-olgi-napominaniya-'+now+'.ics';
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),12000);
+ toast('Скачан календарный файл: '+rows.filter(x=>x==='BEGIN:VEVENT').length+' записей');
+}
+function vPhoneSettings(){return phoneNoticesPanel()+vSettings()}
+
+const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vPhoneSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,kind:vKind,buy:v5orders,food:v5food,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
 function bellToggle(){S.bell=S.bell?0:1;save();const el=document.getElementById('bell');if(el){el.textContent=S.bell?'🔔':'🔕';el.setAttribute('aria-label',S.bell?'Выключить уведомления':'Включить уведомления')}if(!S.bell)document.getElementById('reminderPanel')?.remove();else remind()}
 const n0=new Date();document.getElementById('hdrdate').textContent=nice(iso(n0));
 renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':'🔕';remind();
