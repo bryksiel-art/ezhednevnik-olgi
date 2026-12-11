@@ -1441,6 +1441,18 @@ function v6holidayPublish(id){const h=S.v6.holidays.find(x=>x.id===id);if(!h)ret
 function v6holidayRemove(id){if(!confirm('Удалить план праздника? Уже добавленные задачи сохранятся.'))return;S.v6.holidays=S.v6.holidays.filter(x=>x.id!==id);save();render()}
 
 /* Short free-time suggestions are assembled from existing records, not copied. */
+/* An event/appointment is not a short task just because it was captured in Inbox.
+   Keep explicit preparation actions (buy tickets, call, prepare materials). */
+function v6IsScheduledEventText(x){
+ const title=String(x?.t||'').trim();
+ if(!title)return false;
+ if(/^(купить|заказать|подготовить|собрать|проверить|уточнить|позвонить|записаться|напомнить|забронировать|оплатить|отправить|принести|узнать|сделать)\b/i.test(title))return false;
+ const hasDate=/(?:^|\s)(?:[0-3]?\d[./-][01]?\d(?:[./-]20\d\d)?|20\d\d-[01]\d-[0-3]\d)(?:\s|$|[,.])/u.test(title);
+ const hasTime=/(?:^|\s)(?:[01]?\d|2[0-3])[:.][0-5]\d(?:\s|$)/u.test(title);
+ const eventWords=/\b(ёлка|елка|утренник|спектакль|концерт|представление|сеанс|встреча|приём|прием|экскурсия|мастер-класс|выступление|театр|драмтеатр|кинотеатр|выставка)\b/iu.test(title);
+ return eventWords&&(hasDate||hasTime||!!x.date);
+}
+
 function v6FreeTimeCandidates(){
  const today=iso(new Date()),records=[];
  const add=(key,x,category,focus,estimated,opts={})=>{
@@ -1452,7 +1464,7 @@ function v6FreeTimeCandidates(){
   if(!opts.includeFuture&&due&&due>today)return;
   records.push({id:String(x.id),key,title:String(x.t),category,focus,minutes:Math.max(5,Math.round(duration)),due,priority:x.priority||'обычно',source:x});
  };
- (S.inbox||[]).forEach(x=>add('inbox',x,x.category||'Личное',/Академия семьи|Детская афиша|Мама-юрист|Учёба|Цифровая колыбель|Бизнес-лаборатория|БАНКРОЛОТ/.test(x.category||'')?'Мои проекты':/Дом|Покупки|Садик|Малышка/.test(x.category||'')?'Дом и семья': 'Для себя',20,{includeFuture:true}));
+ (S.inbox||[]).filter(x=>!v6IsScheduledEventText(x)).forEach(x=>add('inbox',x,x.category||'Личное',/Академия семьи|Детская афиша|Мама-юрист|Учёба|Цифровая колыбель|Бизнес-лаборатория|БАНКРОЛОТ/.test(x.category||'')?'Мои проекты':/Дом|Покупки|Садик|Малышка/.test(x.category||'')?'Дом и семья': 'Для себя',20,{includeFuture:true}));
  (S.calls||[]).forEach(x=>add('calls',x,'Звонки','Дом и семья',10,{sampleKey:'calls',includeFuture:true}));
  (S.kind||[]).forEach(x=>add('kind',x,'Садик','Дом и семья',15,{sampleKey:'kind',includeFuture:true}));
  
