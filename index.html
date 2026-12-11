@@ -1497,6 +1497,7 @@ function fmState(){
  if(!Array.isArray(m.recipes))m.recipes=[];
  if(!m.calories||typeof m.calories!=='object')m.calories={};
  if(!m.shoppingChecks||typeof m.shoppingChecks!=='object')m.shoppingChecks={};
+ if(!m.dailyShoppingChecks||typeof m.dailyShoppingChecks!=='object')m.dailyShoppingChecks={};
  return m;
 }
 function fmText(node){return node?String(node.textContent||'').replace(/\s+/g,' ').trim():''}
@@ -1583,6 +1584,73 @@ function fmPortionInputs(id){
  const fields=[['kcal','ккал / 100 г'],['man','Мужчина, г'],['woman','Женщина, г'],['child','Ребёнок, г']];
  return '<div class="v6field" style="flex-wrap:wrap">'+fields.map(([key,label])=>'<label class="v6mut">'+label+' <input style="width:100px" type="number" min="0" step="1" value="'+fmEscape(c[key]??'')+'" oninput="fmEditCalories(\''+id+'\',\''+key+'\',this.value)"></label>').join('')+'</div>';
 }
+
+/* Per-day shopping: list ingredients on their preparation day; do not re-buy
+   ingredients when cooked meals are reheated on subsequent days. */
+const FM_PREP_DAYS=[
+ [0,4], [5], [1,6], [7], [2,8,9], [10], [3,11]
+];
+const FM_CHILD_NEEDS=[
+ ['Овсяные хлопья','Молоко','Ягоды','Бананы','Натуральный йогурт','Кефир'],
+ ['Яйца','Хлеб','Груши','Натуральный йогурт','Творог','Ягоды'],
+ ['Творог','Яйца','Мука','Натуральный йогурт','Бананы','Кефир'],
+ ['Гречка','Молоко','Яблоки','Творог','Натуральный йогурт'],
+ ['Пшено','Тыква','Бананы','Кефир'],
+ ['Овсяные хлопья','Бананы','Яйца','Груши','Натуральный йогурт','Творог','Ягоды'],
+ ['Рис','Молоко','Ягоды','Бананы','Кефир']
+];
+function fmFoodKey(t){return String(t||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z0-9]+/g,' ').trim()}
+function fmDayProducts(dayIndex){
+ const m=fmState(),items=[],ids=new Set();
+ const add=(name,quantity,context)=>{
+  const key=fmFoodKey(name);
+  if(!key||ids.has(key))return;
+  ids.add(key);items.push({id:'day'+dayIndex+':'+key,name,quantity:quantity||'',context});
+ };
+ (FM_PREP_DAYS[dayIndex]||[]).forEach(i=>{
+  const recipe=m.recipes[i];if(!recipe)return;
+  (recipe.ingredients||[]).forEach(line=>{
+   const parts=String(line).split(/\s+[—–]\s+/),name=parts.shift();
+   if(name)add(name,parts.join(' — '),recipe.title);
+  });
+ });
+ (FM_CHILD_NEEDS[dayIndex]||[]).forEach(name=>add(name,'по порциям детского меню','Завтраки и перекусы ребёнка'));
+ if(dayIndex===0){
+  add('Готовые ленивые голубцы','из морозилки','Обед: второе');
+  add('Овощи к голубцам','по порциям в меню','Обед: второе');
+ }
+ return items;
+}
+function fmDayStatus(id){return fmState().dailyShoppingChecks[id]||'need'}
+function fmDaySetStatus(id,status){
+ if(!['need','home','bought'].includes(status))return;
+ fmState().dailyShoppingChecks[id]=status;save();render();
+}
+function fmDayAddToProducts(dayIndex){
+ const products=fmDayProducts(dayIndex).filter(p=>fmDayStatus(p.id)==='need');
+ if(!Array.isArray(S.groceries))S.groceries=[];
+ const known=new Set(S.groceries.map(x=>fmFoodKey(String(x.t||'').split(/\s+[—–]\s+/)[0])));
+ let added=0;
+ products.forEach(x=>{
+  const key=fmFoodKey(x.name);
+  if(known.has(key))return;
+  S.groceries.push({id:uid(),t:x.name+(x.quantity?' — '+x.quantity:''),done:0,source:'family-menu-day-'+dayIndex});
+  known.add(key);added++;
+ });
+ save();render();toast('Добавлено в «Продукты»: '+added);
+}
+function fmDayShoppingMarkup(i){
+ const items=fmDayProducts(i);let due=0;
+ let out='<div class="v6line"><h4>🛒 Покупки на этот день</h4><p class="mut">Ингредиенты блюд, которые готовятся сегодня, и детских завтраков и перекусов. Для повторных блюд покупки не дублируются. Указано количество на приготовление целого рецепта, не на одну порцию.</p>';
+ items.forEach(item=>{
+  const st=fmDayStatus(item.id);if(st==='need')due++;
+  const id=JSON.stringify(item.id).replace(/"/g,'&quot;');
+  out+='<div class="row"><div class="txt"><b>'+fmEscape(item.name)+'</b>'+(item.quantity?' · '+fmEscape(item.quantity):'')+'<div class="mut">'+fmEscape(item.context)+'</div></div><select aria-label="Статус продукта" onchange="fmDaySetStatus('+id+',this.value)">'+[['need','Купить'],['home','Есть дома'],['bought','Куплено']].map(([value,label])=>'<option value="'+value+'" '+(st===value?'selected':'')+'>'+label+'</option>').join('')+'</select></div>';
+ });
+ out+='<p><b>Купить: '+due+' позиций</b></p><button class="btn" onclick="fmDayAddToProducts('+i+')">＋ Добавить недостающее в «Продукты»</button></div>';
+ return out;
+}
+
 function vFamilyMenu(){
  const m=fmState();
  if(!m.days.length)return '<div class="card"><h3>🍽 Семейное меню на 7 дней</h3><p>Импортируем твой готовый HTML-план с рецептами, порциями и списком продуктов. Файл читается на устройстве и не отправляется в GitHub.</p><label><b>Загрузить семейное меню (.html)</b><input type="file" accept=".html,text/html" onchange="fmImport(event)"></label><p class="mut">Сделай импорт на компьютере и телефоне по одному разу, пока автоматическая синхронизация не подключена.</p></div>';
@@ -1600,6 +1668,7 @@ function vFamilyMenu(){
    out+=fmPortionInputs(meal.id)+'</div>';
   });
   if(day.child&&day.child.length)out+='<div class="v6line"><b>👧 Завтрак и перекусы ребёнка</b><p>'+day.child.slice(1).map(fmEscape).join(' · ')+'</p><p class="mut">Калории детских завтраков и перекусов в сумме выше пока не учитываются.</p></div>';
+  out+=fmDayShoppingMarkup(i);
   out+='</details>';
  });
  out+='<div class="card"><h3>👩‍🍳 Рецепты</h3>';
