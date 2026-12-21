@@ -221,21 +221,21 @@ function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
 }
 /* ===== TABS ===== */
-const TABS=[['home','🏠','Мой день'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['assistant','✨','Помощник'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['cycle','🌸','Цикл и таблетки'],['kind','👧','Садик'],['food','🥦','Продукты'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
+const TABS=[['home','🏠','Мой день'],['outings','🎭','С Алёной'],['appeals','📨','Обращения'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['cycle','🌸','Цикл и таблетки'],['kind','👧','Садик'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
 let cur='home';
-const PRIMARY=['home','week','assistant','inbox','cal'];
+const PRIMARY=['home','week','inbox','cal','outings'];
 function primaryButton(id,bottom=false){const t=TABS.find(x=>x[0]===id);if(!t)return'';return '<button class="'+(cur===id?'on':'')+'" aria-current="'+(cur===id?'page':'false')+'" onclick="go(\''+id+'\')"><span class="nav-icon">'+t[1]+'</span><span>'+({home:'День',inbox:'Записать',cal:'Календарь'}[id]||t[2])+'</span></button>'}
 function renderTabs(){
  const other=!PRIMARY.includes(cur);
  document.getElementById('tabs').innerHTML=PRIMARY.map(x=>primaryButton(x)).join('')+'<button class="'+(other?'on':'')+'" onclick="showMore()"><span class="nav-icon">☰</span><span>Ещё</span></button>';
- document.getElementById('bottomNav').innerHTML=['home','week','assistant','inbox'].map(x=>primaryButton(x,true)).join('')+'<button class="'+(other?'on':'')+'" onclick="showMore()"><span class="nav-icon">☰</span><span>Ещё</span></button>';
- document.getElementById('moreGrid').innerHTML=TABS.filter(t=>!['home','week','assistant','inbox'].includes(t[0])).map(t=>'<button onclick="go(\''+t[0]+'\')"><span>'+t[1]+'</span>'+t[2]+'</button>').join('');
+ document.getElementById('bottomNav').innerHTML=['home','week','inbox','cal'].map(x=>primaryButton(x,true)).join('')+'<button class="'+(other?'on':'')+'" onclick="showMore()"><span class="nav-icon">☰</span><span>Ещё</span></button>';
+ document.getElementById('moreGrid').innerHTML=TABS.filter(t=>!PRIMARY.includes(t[0])).map(t=>'<button onclick="go(\''+t[0]+'\')"><span>'+t[1]+'</span>'+t[2]+'</button>').join('');
 }
 function showMore(){renderTabs();const o=document.getElementById('moreOverlay');o.hidden=false;document.body.classList.add('sheet-open');o.querySelector('.sheet-head button').focus()}
 function closeMore(){const o=document.getElementById('moreOverlay');o.hidden=true;document.body.classList.remove('sheet-open')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMore()});
 function go(id){if(!VIEWS[id])return;closeMore();cur=id;renderTabs();render()}
-function render(){const el=document.getElementById('view');el.innerHTML=VIEWS[cur]();if(cur==='cal'&&selectedCalendarDay)pickDay(selectedCalendarDay);window.scrollTo({top:0,behavior:'instant'});if(cur==='assistant')v6showSuggestions()}
+function render(){const el=document.getElementById('view');el.innerHTML=VIEWS[cur]();if(cur==='cal'&&selectedCalendarDay)pickDay(selectedCalendarDay);window.scrollTo({top:0,behavior:'instant'});}
 
 function tog(key,i){S[key][i].done=S[key][i].done?0:1;save();render()}
 function del(key,i){S[key].splice(i,1);save();render()}
@@ -1315,7 +1315,7 @@ function v5orders(){let out='<div class="card"><h3>🧴 Бытовые поку�
 }
 function v5home(){let out=vHomePlus(),today=iso(new Date()),routines=v5routinesFor(today),planned=S.mealPlan[today],posts=S.social.filter(x=>!x.done&&x.publishDate===today),deliveries=S.orders.filter(x=>!x.done&&x.delivery===today);let extra='<div class="card"><h3>🌿 Дом и работа сегодня</h3>';
  if(planned)extra+='<div class="v5cardline">🍽️ Меню: '+safe(planned)+'</div>';
- routines.forEach(x=>extra+='<div class="v5cardline">🔁 '+safe(x.t)+' <button class="mini" onclick="v5completeRoutine(\''+x.id+'\',\''+today+'\')">✓ Сделано</button></div>');posts.forEach(x=>extra+='<div class="v5cardline">📣 '+safe(x.t)+' · '+safe(x.net)+'</div>');deliveries.forEach(x=>extra+='<div class="v5cardline">📦 Ожидается: '+safe(x.t)+'</div>');if(!planned&&!routines.length&&!posts.length&&!deliveries.length)extra+='<p class="mut">Дополнительных дел на сегодня не назначено.</p>';extra+='<div class="v5field"><button class="mini" onclick="go(\'week\')">План на неделю</button><button class="mini" onclick="go(\'routines\')">Рутины</button><button class="mini" onclick="go(\'food\')">Продукты</button></div></div>';
+ routines.forEach(x=>extra+='<div class="v5cardline">🔁 '+safe(x.t)+' <button class="mini" onclick="v5completeRoutine(\''+x.id+'\',\''+today+'\')">✓ Сделано</button></div>');posts.forEach(x=>extra+='<div class="v5cardline">📣 '+safe(x.t)+' · '+safe(x.net)+'</div>');deliveries.forEach(x=>extra+='<div class="v5cardline">📦 Ожидается: '+safe(x.t)+'</div>');if(!planned&&!routines.length&&!posts.length&&!deliveries.length)extra+='<p class="mut">Дополнительных дел на сегодня не назначено.</p>';extra+='<div class="v5field"><button class="mini" onclick="go(\'week\')">План на неделю</button><button class="mini" onclick="go(\'routines\')">Рутины</button></div></div>';
  return out.replace('<details class="card"><summary><b>📂 Полный дайджест',extra+'<details class="card"><summary><b>📂 Полный дайджест');
 }
 function v5food(){return vFoodPlus()}
@@ -1424,12 +1424,12 @@ function v6commitDraft(){
 // One-tap entry: switch view synchronously inside user's click, then request microphone.
 // The speech API still needs browser permission and may be unavailable for file:// pages.
 function startVoiceFromHome(){
-  go('assistant');
+  go('inbox');
   const field=document.getElementById('v6speech');
   if(field)field.focus();
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Speech){toast('Микрофон недоступен. Введи текст и нажми «Распределить»');return;}
-  v6voiceStart();
+  toast('Голосовой помощник убран. Введи дело в поле быстрой записи.');
 }
 let v6recognizer=null;
 function v6voiceStart(){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){toast('Браузер не поддерживает распознавание речи — используй текст');return}try{if(v6recognizer){v6recognizer.stop();v6recognizer=null;return}const r=new Speech();v6recognizer=r;r.lang='ru-RU';r.interimResults=false;r.continuous=false;r.onresult=e=>{r._gotResult=true;const el=document.getElementById('v6speech');if(el)el.value=(el.value?el.value.trim()+'; ':'')+e.results[0][0].transcript};r.onerror=e=>{v6recognizer=null;toast(e.error==='not-allowed'?'Разреши доступ к микрофону в настройках Chrome или введи текст':'Микрофон: '+(e.error||'ошибка')+'; можно ввести текст')};r.onend=()=>{v6recognizer=null;const b=document.getElementById('v6voicebtn');if(b)b.textContent='🎤 Продиктовать';if(r._gotResult&&cur==='assistant')v6captureDraft()};r.start();const b=document.getElementById('v6voicebtn');if(b)b.textContent='■ Остановить';}catch(e){v6recognizer=null;toast('Распознавание недоступно: '+e.message)}}
@@ -1573,12 +1573,7 @@ function learningReminderPanel(){
  return out+'</div>';
 }
 
-function v6home(){
- const initial=v5home(),suggestions=v6suggestedTasks().slice(0,3);
- const rows=suggestions.map(x=>'<div class="v6line"><div style="flex:1;min-width:0"><b>'+safe(x.title)+'</b><div class="v6mut">около '+x.minutes+' мин</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px"><button class="v6btn primary" onclick="v6completeSuggestion(\''+x.key+'\',\''+safe(x.id)+'\')">✓ Выполнено</button><button class="v6btn" onclick="v6hideSuggestion(\''+x.key+'\',\''+safe(x.id)+'\')">✕ Не предлагать</button></div></div>').join('');
- const part='<div class="card"><h3>✨ Помощник дня</h3><p class="mut">Есть немного времени? Подберу дела из разных разделов. «Выполнено» закроет дело, а «Не предлагать» скроет только рекомендацию.</p>'+(suggestions.length?rows:'<p class="mut">Подходящих дел сейчас нет.</p>')+'<button class="v6btn" onclick="go(\'assistant\')">🎤 Голос и подбор дел</button></div>';
- return learningReminderPanel()+adventHomePanel()+part+initial;
-}
+function v6home(){return homeOutingPreview()+homeAppealsPreview()+learningReminderPanel()+adventHomePanel()+v5home()}
 
 /* Lightweight integrity check available locally; does not send private records anywhere. */
 function plannerIntegrity(){
@@ -1987,7 +1982,152 @@ function vCycleDiary(){
  return out+'</div>';
 }
 
-const VIEWS={home:v6home,assistant:v6assistant,week:v5week,routines:v5routines,inbox:vInbox,settings:vPhoneSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,cycle:vCycleDiary,kind:vKind,buy:v5orders,food:v5food,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
+
+/* Family outings and official correspondence. All records stay in user local
+   storage, as part of the existing private backup; no real records in source. */
+function familyRecords(){
+ if(!Array.isArray(S.familyOutings))S.familyOutings=[];
+ if(!Array.isArray(S.officialAppeals))S.officialAppeals=[];
+ return S;
+}
+function famParseEventTitle(title){
+ const t=String(title||'');
+ const date=t.match(/(?:^|[\s(])([0-3]?\d)[.\/-]([01]?\d)(?:[.\/-](20\d{2}))?(?=\s|$|[,.)])/);
+ const tm=t.match(/(?:^|\s)([01]?\d|2[0-3])[:.]([0-5]\d)(?=\s|$|[,.)])/);
+ const d=date?String(date[3]||'2026')+'-'+String(Number(date[2])).padStart(2,'0')+'-'+String(Number(date[1])).padStart(2,'0'):'';
+ return {date:d,time:tm?String(Number(tm[1])).padStart(2,'0')+':'+tm[2]:''};
+}
+function famIsChildEvent(x){
+ const t=String(x?.t||x?.title||'').toLocaleLowerCase('ru-RU');
+ const event=/(ёлк|елк|утренник|спектакл|детский театр|драмтеатр|детск.*представлен|цирк|зоопарк|кукольн.*театр)/.test(t);
+ return event&&!/(купить|подготовить|заказать|напомнить|билеты|распечатать)/.test(t);
+}
+function familyMigrateEvents(){
+ familyRecords();
+ let changed=false;
+ const exists=(date,title)=>S.familyOutings.some(o=>o.date===date&&(o.title===title||/драмтеатр/.test(o.title+' '+title)));
+ const add=(date,time,title,venue,source)=>{
+  if(!date||!title||exists(date,title))return;
+  S.familyOutings.push({id:uid(),date,time,title,venue:venue||'',status:'planned',notes:'',source});changed=true;
+ };
+ (S.custom||[]).forEach(x=>{
+  if(x.familyOutingMoved||!famIsChildEvent(x)||!x.date)return;
+  add(x.date,x.time||'',x.title,'','custom:'+x.id);
+  x.familyOutingMoved=true;changed=true;
+ });
+ (S.inbox||[]).forEach(x=>{
+  if(x.familyOutingMoved||!famIsChildEvent(x))return;
+  const parsed=famParseEventTitle(x.t);
+  if(!parsed.date)return;
+  add(parsed.date,parsed.time,x.t,'','inbox:'+x.id);
+  x.familyOutingMoved=true;changed=true;
+ });
+ if(changed)save();
+}
+function famAddOuting(){
+ familyRecords();
+ const title=document.getElementById('fmout_name')?.value.trim();
+ const date=document.getElementById('fmout_date')?.value;
+ const time=document.getElementById('fmout_time')?.value||'';
+ const venue=document.getElementById('fmout_place')?.value.trim()||'';
+ if(!title||!date){alert('Нужны название и дата мероприятия');return}
+ S.familyOutings.push({id:uid(),title,date,time,venue,status:'planned',notes:'',source:'manual'});
+ save();render();toast('Мероприятие добавлено');
+}
+function famEditOuting(id,field,value){
+ if(!['title','date','time','venue','notes','status'].includes(field))return;
+ const x=familyRecords().familyOutings.find(y=>String(y.id)===String(id));if(!x)return;
+ x[field]=value;save();if(field!=='notes')render();
+}
+function famDeleteOuting(id){
+ if(!confirm('Удалить эту запись из списка семейных мероприятий?'))return;
+ S.familyOutings=S.familyOutings.filter(x=>String(x.id)!==String(id));save();render();
+}
+function homeOutingPreview(){
+ familyRecords();
+ const today=iso(new Date()),up=S.familyOutings.filter(x=>x.status!=='cancelled'&&x.date>=today).sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time)).slice(0,3);
+ if(!up.length)return '';
+ return '<div class="card"><h3>🎭 Ближайшие мероприятия с Алёной</h3>'+up.map(x=>'<div class="v6line"><b>'+safe(x.date)+' '+safe(x.time||'')+'</b> · '+safe(x.title)+'</div>').join('')+'<button class="btn" onclick="go(\'outings\')">Все мероприятия</button></div>';
+}
+function vFamilyOutings(){
+ familyRecords();
+ const list=[...S.familyOutings].sort((a,b)=>(b.date+' '+(b.time||'')).localeCompare(a.date+' '+(a.time||'')));
+ let html='<div class="card"><h3>🎭 Мероприятия с Алёной</h3><p class="mut">Наши прогулки, спектакли, праздники, мастер-классы и другие посещения. Отмечай, куда сходили, и сохраняй впечатления. Записи хранятся на этом устройстве.</p><div class="v6field"><label>Название <input id="fmout_name" placeholder="Например, спектакль «Морозко»"></label><label>Дата <input id="fmout_date" type="date"></label><label>Время <input id="fmout_time" type="time"></label><label>Место <input id="fmout_place" placeholder="Театр, музей, парк"></label></div><button class="btn g" onclick="famAddOuting()">＋ Добавить мероприятие</button></div>';
+ html+='<div class="card"><h3>Наши мероприятия ('+list.length+')</h3>';
+ if(!list.length)html+='<p class="mut">Пока нет записей. Сюда автоматически переносятся распознанные детские события из календаря и входящих задач, но не удаляются исходные данные.</p>';
+ list.forEach(x=>{
+  const id=JSON.stringify(String(x.id)).replace(/"/g,'&quot;');
+  html+='<details class="v6line"><summary><b>'+safe(x.date)+' '+safe(x.time||'')+'</b> · '+safe(x.title)+' · '+(x.status==='visited'?'✓ Были':x.status==='cancelled'?'Отменено':'Планируем')+'</summary>';
+  html+='<div class="v6field"><label>Название <input value="'+safe(x.title)+'" onchange="famEditOuting('+id+',\'title\',this.value)"></label><label>Дата <input type="date" value="'+safe(x.date||'')+'" onchange="famEditOuting('+id+',\'date\',this.value)"></label><label>Время <input type="time" value="'+safe(x.time||'')+'" onchange="famEditOuting('+id+',\'time\',this.value)"></label><label>Место <input value="'+safe(x.venue||'')+'" onchange="famEditOuting('+id+',\'venue\',this.value)"></label></div>';
+  html+='<label>Посещение <select onchange="famEditOuting('+id+',\'status\',this.value)">'+[['planned','Планируем'],['visited','Посетили'],['cancelled','Отменено']].map(([v,label])=>'<option value="'+v+'" '+(x.status===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+  html+='<label>Впечатления и заметки <textarea rows="2" onchange="famEditOuting('+id+',\'notes\',this.value)" placeholder="Что понравилось, фотографии, впечатления">'+safe(x.notes||'')+'</textarea></label><div><button class="mini" onclick="famDeleteOuting('+id+')">Удалить запись</button></div></details>';
+ });
+ return html+'</div>';
+}
+function appealsAdd(){
+ familyRecords();
+ const recipient=document.getElementById('ap_to')?.value.trim();
+ const subject=document.getElementById('ap_subject')?.value.trim();
+ const sentDate=document.getElementById('ap_sent')?.value||'';
+ if(!recipient||!subject){alert('Введи адресата и тему обращения');return}
+ S.officialAppeals.unshift({id:uid(),recipient,subject,sentDate,channel:'',outgoing:'',incoming:'',due:'',status:'sent',answeredAt:'',answerNote:'',nextAction:'',notes:''});
+ save();render();toast('Обращение внесено в контроль');
+}
+function appealsEdit(id,field,value){
+ const fields=['recipient','subject','sentDate','channel','outgoing','incoming','due','status','answeredAt','answerNote','nextAction','notes'];
+ if(!fields.includes(field))return;
+ const a=familyRecords().officialAppeals.find(x=>String(x.id)===String(id));if(!a)return;
+ a[field]=value;
+ if(field==='status'&&value==='answered'&&!a.answeredAt)a.answeredAt=iso(new Date());
+ if(field==='status'&&value!=='answered')a.answeredAt='';
+ save();if(field==='status'||field==='due')render();
+}
+function appealsDelete(id){
+ if(!confirm('Удалить карточку обращения?'))return;
+ S.officialAppeals=S.officialAppeals.filter(x=>String(x.id)!==String(id));save();render();
+}
+function appealsTwoTemplates(){
+ familyRecords();
+ const names=['Управление образования','Гимназия'];
+ let added=0;
+ names.forEach(recipient=>{
+  if(S.officialAppeals.some(x=>x.recipient.toLocaleLowerCase('ru-RU')===recipient.toLocaleLowerCase('ru-RU')))return;
+  S.officialAppeals.push({id:uid(),recipient,subject:'Уточнить предмет направленного обращения',sentDate:'',channel:'',outgoing:'',incoming:'',due:'',status:'sent',answeredAt:'',answerNote:'',nextAction:'',notes:''});added++;
+ });
+ save();render();toast('Карточек обращений добавлено: '+added);
+}
+function homeAppealsPreview(){
+ familyRecords();
+ const today=iso(new Date()),items=S.officialAppeals.filter(x=>x.status!=='answered'&&x.status!=='closed'&&x.due&&x.due<=today);
+ if(!items.length)return '';
+ return '<div class="card"><h3>📨 Контроль ответов · требует внимания</h3>'+items.slice(0,3).map(x=>'<div class="v6line"><b>'+safe(x.recipient)+'</b><div class="mut">'+safe(x.subject)+' · срок '+safe(x.due)+'</div></div>').join('')+'<button class="btn" onclick="go(\'appeals\')">Проверить обращения</button></div>';
+}
+function vOfficialAppeals(){
+ familyRecords();
+ const today=iso(new Date()),entries=[...S.officialAppeals].sort((a,b)=>(a.status==='answered'?1:0)-(b.status==='answered'?1:0)||String(a.due||'9999').localeCompare(String(b.due||'9999')));
+ let out='<div class="card"><h3>📨 Контроль обращений и ответов</h3><p class="mut">Отправленные письма, обращения в управление образования, гимназию и другие организации. Введи фактическую дату отправки, входящий номер и контрольный срок. Срок ответа автоматически не назначается: он зависит от адресата и порядка рассмотрения.</p>';
+ out+='<div class="v6field"><label>Адресат <input id="ap_to" placeholder="Например, управление образования"></label><label>Тема <input id="ap_subject" placeholder="Кратко, по какому вопросу"></label><label>Дата отправки <input type="date" id="ap_sent"></label></div>';
+ out+='<button class="btn g" onclick="appealsAdd()">＋ Добавить обращение</button> <button class="btn" onclick="appealsTwoTemplates()">＋ Управление образования и гимназия</button></div>';
+ out+='<div class="card"><h3>На контроле ('+entries.filter(x=>!['answered','closed'].includes(x.status)).length+')</h3>';
+ if(!entries.length)out+='<p class="mut">Обращений пока нет. Кнопка выше создаст две карточки для уже направленных обращений без выдуманных дат и номеров.</p>';
+ entries.forEach(a=>{
+  const id=JSON.stringify(String(a.id)).replace(/"/g,'&quot;');
+  const overdue=a.due&&a.due<today&&!['answered','closed'].includes(a.status);
+  out+='<details class="v6line"><summary><b>'+safe(a.recipient)+'</b> · '+safe(a.subject)+' · '+(a.status==='answered'?'✓ Ответ получен':overdue?'⚠️ Контрольный срок прошёл':a.status==='closed'?'Закрыто':'Ожидаем ответ')+'</summary>';
+  const fld=(field,label,type='text')=>'<label>'+label+' <input type="'+type+'" value="'+safe(a[field]||'')+'" onchange="appealsEdit('+id+',\''+field+'\',this.value)"></label>';
+  out+='<div class="v6field">'+fld('recipient','Адресат')+fld('subject','Тема обращения')+fld('sentDate','Дата отправки','date')+fld('due','Контрольный срок','date')+fld('channel','Способ отправки')+fld('outgoing','Исходящий номер')+fld('incoming','Входящий номер')+'</div>';
+  out+='<label>Статус <select onchange="appealsEdit('+id+',\'status\',this.value)">'+[['sent','Отправлено — ждём ответ'],['registered','Зарегистрировано'],['answered','✓ Ответ получен'],['closed','Закрыто']].map(([v,label])=>'<option value="'+v+'" '+(a.status===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+  out+='<div class="v6field">'+fld('answeredAt','Дата получения ответа','date')+fld('answerNote','Суть ответа')+fld('nextAction','Следующее действие')+'</div>';
+  out+='<label>Примечания <textarea rows="2" onchange="appealsEdit('+id+',\'notes\',this.value)">'+safe(a.notes||'')+'</textarea></label>';
+  out+='<div><button class="mini" onclick="appealsDelete('+id+')">Удалить карточку</button></div></details>';
+ });
+ out+='</div>';
+ return out;
+}
+familyRecords();
+familyMigrateEvents();
+
+const VIEWS={home:v6home,outings:vFamilyOutings,appeals:vOfficialAppeals,week:v5week,routines:v5routines,inbox:vInbox,settings:vPhoneSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,cycle:vCycleDiary,kind:vKind,buy:v5orders,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
 function bellToggle(){S.bell=S.bell?0:1;save();const el=document.getElementById('bell');if(el){el.textContent=S.bell?'🔔':'🔕';el.setAttribute('aria-label',S.bell?'Выключить уведомления':'Включить уведомления')}if(!S.bell)document.getElementById('reminderPanel')?.remove();else remind()}
 const n0=new Date();document.getElementById('hdrdate').textContent=nice(iso(n0));
 renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':'🔕';remind();
@@ -2001,14 +2141,14 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
   const run=()=>{
     try {
       go('assistant');
-      const input=document.getElementById('v6speech');
+      const input=document.getElementById('quickTask');
       if(input){ input.setAttribute('aria-label','Продиктуй дела или введи текст'); }
       const speech=window.SpeechRecognition||window.webkitSpeechRecognition;
       if(!speech){toast('Распознавание не поддерживается: можно записать текст');return;}
       v6voiceStart();
     } catch(e){
       console.warn('Voice deep link could not auto-start', e);
-      try{go('assistant');toast('Нажми «🎤 Продиктовать», чтобы начать');}catch(_){}
+      try{go('inbox');toast('Нажми «🎤 Продиктовать», чтобы начать');}catch(_){}
     }
   };
   // This runs after the original bootstrap, without changing the saved data schema.
