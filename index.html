@@ -193,7 +193,7 @@ seed();
 function agendaItemsFor(ds){
  const rows=[];
  const add=(icon,title,section,detail)=>rows.push({icon,title:String(title||''),section,detail:String(detail||'')});
- (S.inbox||[]).filter(x=>!x.done&&x.due===ds).forEach(x=>add('☑️',x.t,'inbox',x.category||'Задачи'));
+ (S.inbox||[]).filter(x=>!x.done&&!x.familyOutingMoved&&x.due===ds).forEach(x=>add('☑️',x.t,'inbox',x.category||'Задачи'));
  (S.docs||[]).filter(x=>!x.done&&x.date===ds).forEach(x=>add(x.type==='Красота'?'💅':'🩺',x.t,x.type==='Красота'?'beauty':'doc',x.time||''));
  (S.custom||[]).filter(x=>x.date===ds&&!x.familyOutingMoved).forEach(x=>add(/^💅/.test(x.title||'')?'💅':'📍',x.title,/^💅/.test(x.title||'')?'beauty':'cal',x.time||''));
  (S.familyOutings||[]).filter(x=>x.date===ds&&x.status!=='cancelled').forEach(x=>add('🎭',x.title,'outings',(x.time||'')+(x.venue?' · '+x.venue:'')));
@@ -223,7 +223,7 @@ function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
 }
 /* ===== TABS ===== */
-const TABS=[['home','🏠','Мой день'],['outings','🎭','С Алёной'],['appeals','📨','Обращения'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['cycle','🌸','Цикл и таблетки'],['kind','👧','Садик'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
+const TABS=[['home','🏠','Мой день'],['outings','🎭','Мероприятия с Алёной'],['appeals','📨','Контроль обращений'],['week','🗓️','Неделя'],['routines','🔁','Рутины'],['inbox','⚡','Быстро записать'],['cal','📅','Календарь'],['courses','🎓','Курсы'],['social','📣','Соцсети'],['dr','🎂','ДР'],['doc','🩺','Врачи и записи'],['beauty','💅','Красота и уход'],['cycle','🌸','Цикл и таблетки'],['kind','👧','Садик'],['familymenu','🍽','Семейное меню'],['gift','🎁','Подарки'],['fest','🎄','Праздники'],['court','⚖️','Судебные дела'],['heritage','📜','Наследие'],['call','📞','Звонки'],['settings','💾','Мои данные']];
 let cur='home';
 const PRIMARY=['home','week','inbox','cal','outings'];
 function primaryButton(id,bottom=false){const t=TABS.find(x=>x[0]===id);if(!t)return'';return '<button class="'+(cur===id?'on':'')+'" aria-current="'+(cur===id?'page':'false')+'" onclick="go(\''+id+'\')"><span class="nav-icon">'+t[1]+'</span><span>'+({home:'День',inbox:'Записать',cal:'Календарь'}[id]||t[2])+'</span></button>'}
@@ -245,7 +245,7 @@ function edit(key,i,f,v){S[key][i][f]=v;save()}
 function toggleSteps(ci,si){const c=COURSES[ci];if(!S.steps[c.n])S.steps[c.n]=c.s.map(()=>0);S.steps[c.n][si]=S.steps[c.n][si]?0:1;save();render()}
 
 /* ===== HOME / ДАЙДЖЕСТ ===== */
-function todayEvents(){const t=iso(new Date());const a=EVENTS.filter(e=>e[0]==t).map(e=>({time:e[1],end:e[2],n:e[3],pl:e[4],note:e[5]}));const b=S.custom.filter(e=>e.date==t).map(e=>({time:e.time||'',end:'',n:e.title,pl:'',note:'моя встреча'}));return a.concat(b)}
+function todayEvents(){const t=iso(new Date());const a=EVENTS.filter((e,i)=>e[0]==t&&!S.familyOutings?.some(x=>x.source==='calendar:'+i)).map(e=>({time:e[1],end:e[2],n:e[3],pl:e[4],note:e[5]}));const b=S.custom.filter(e=>e.date==t&&!e.familyOutingMoved).map(e=>({time:e.time||'',end:'',n:e.title,pl:'',note:'моя встреча'}));const c=(S.familyOutings||[]).filter(x=>x.date===t&&x.status!=='cancelled').map(x=>({time:x.time||'',end:'',n:x.title,pl:x.venue||'',note:'с Алёной'}));return a.concat(b,c)}
 function tomorrowEvents(){const d=new Date();d.setDate(d.getDate()+1);const t=iso(d);const a=EVENTS.filter(e=>e[0]==t).map(e=>({time:e[1],n:e[3],pl:e[4]}));const b=S.custom.filter(e=>e.date==t).map(e=>({time:e.time||'',n:e.title,pl:'моя встреча'}));return a.concat(b)}
 function confettiCheck(){const t=iso(new Date());if(S.confetti!=t){S.confetti=t;save();confetti();toast('Новый день — новый план ✨')}}
 function vHome(){
@@ -280,7 +280,7 @@ function vCal(){
  out+='<div class="grid"><div class="dow">пн</div><div class="dow">вт</div><div class="dow">ср</div><div class="dow">чт</div><div class="dow">пт</div><div class="dow">сб</div><div class="dow">вс</div>';
  for(let i=0;i<shift;i++)out+='<div class="day"></div>';
  for(let d=1;d<=dim;d++){const ds=calY+'-'+('0'+(calM+1)).slice(-2)+'-'+('0'+d).slice(-2);
-  const hasEv=EVENTS.some(e=>e[0]===ds)||agendaItemsFor(ds).some(x=>!['dr','doc','beauty'].includes(x.section));
+  const hasEv=EVENTS.some((e,i)=>e[0]===ds&&!S.familyOutings?.some(x=>x.source==='calendar:'+i))||agendaItemsFor(ds).some(x=>!['dr','doc','beauty'].includes(x.section));
   const hasBd=agendaItemsFor(ds).some(x=>x.section==='dr'||x.section==='fest');
   const hasDoc=agendaItemsFor(ds).some(x=>x.section==='doc'||x.section==='beauty');
   let cls='day';if(hasEv)cls+=' ev';if(hasBd)cls+=' bd';if(hasDoc)cls+=' doc';
@@ -1129,7 +1129,7 @@ function linkEditor(key,id){return '<div class="frm" style="align-items:center">
 function eventsLinksPanel(){const evs=EVENTS.map((e,i)=>({e,i})).filter(x=>dLeft(x.e[0])>=-1);let out='<div class="card"><h3>🔗 Ссылки на будущие занятия</h3><div class="mut">Добавляй ссылки из личных писем регистрации; пароли не сохраняй.</div>';
  evs.forEach(({e,i})=>out+='<div class="qitem"><b>'+safe(nice(e[0]))+' '+safe(e[1])+' — '+safe(e[3])+'</b>'+linkEditor(linkKeyEvent(i),'link_event_'+i)+'</div>');return out+'</div>'}
 function deleteCustom(id){S.custom=S.custom.filter(e=>e.id!==id);save();render()}
-function vCalPlus(){let html=vCal();html+='<div class="card"><h3>📍 Мои события</h3>';[...S.custom].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(e=>html+='<div class="qitem"><b>'+safe(nice(e.date))+' '+safe(e.time||'')+'</b> — '+safe(e.title)+' <button class="mini" onclick="deleteCustom(\''+e.id+'\')">✕</button></div>');return html+'</div>'}
+function vCalPlus(){let html=vCal();html+='<div class="card"><h3>📍 Мои события</h3>';[...S.custom].filter(x=>!x.familyOutingMoved).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(e=>html+='<div class="qitem"><b>'+safe(nice(e.date))+' '+safe(e.time||'')+'</b> — '+safe(e.title)+' <button class="mini" onclick="deleteCustom(\''+e.id+'\')">✕</button></div>');return html+'</div>'}
 function vHomePlus(){
  const n=new Date(),today=iso(n),tasks=S.inbox.filter(x=>!x.done).sort(inboxSort);
  const priority=tasks.filter(x=>x.due&&dLeft(x.due)<=1||x.priority==='важно'||x.priority==='срочно');
@@ -1209,7 +1209,7 @@ function vCourses(){
 
 let selectedCalendarDay='';
 function pickDay(ds){selectedCalendarDay=ds;let out='<h3>'+safe(nice(ds))+'</h3>',count=0;
- EVENTS.forEach((e,i)=>{if(e[0]===ds){count++;out+='<div class="qitem"><b>🎓 '+safe(e[3])+'</b> <span class="mut">'+safe(e[4]||'')+'</span><div class="meta"><label>Дата <input type="date" value="'+safe(e[0])+'" onchange="setScheduledEvent('+i+',0,this.value)"></label><label>Начало <input type="time" value="'+safe(e[1])+'" onchange="setScheduledEvent('+i+',1,this.value)"></label><label>Конец <input type="time" value="'+safe(e[2])+'" onchange="setScheduledEvent('+i+',2,this.value)"></label></div><details class="mut"><summary>✏️ Изменить название или место</summary><input aria-label="Название" value="'+safe(e[3])+'" onchange="setScheduledEvent('+i+',3,this.value)"><input aria-label="Место" value="'+safe(e[4])+'" onchange="setScheduledEvent('+i+',4,this.value)"></details>'+eventLinkEditor(i)+'</div>'}});
+ EVENTS.forEach((e,i)=>{if(e[0]===ds&&!S.familyOutings?.some(x=>x.source==='calendar:'+i)){count++;out+='<div class="qitem"><b>🎓 '+safe(e[3])+'</b> <span class="mut">'+safe(e[4]||'')+'</span><div class="meta"><label>Дата <input type="date" value="'+safe(e[0])+'" onchange="setScheduledEvent('+i+',0,this.value)"></label><label>Начало <input type="time" value="'+safe(e[1])+'" onchange="setScheduledEvent('+i+',1,this.value)"></label><label>Конец <input type="time" value="'+safe(e[2])+'" onchange="setScheduledEvent('+i+',2,this.value)"></label></div><details class="mut"><summary>✏️ Изменить название или место</summary><input aria-label="Название" value="'+safe(e[3])+'" onchange="setScheduledEvent('+i+',3,this.value)"><input aria-label="Место" value="'+safe(e[4])+'" onchange="setScheduledEvent('+i+',4,this.value)"></details>'+eventLinkEditor(i)+'</div>'}});
  const extras=agendaItemsFor(ds);count+=extras.length;out+=agendaItemsHtml(ds);
  document.getElementById('dayinfo').innerHTML=out+(count?'':'<div class="mut">Нет записей.</div>');
 }
@@ -1751,7 +1751,7 @@ function fmDayShoppingMarkup(i){
   const id=JSON.stringify(item.id).replace(/"/g,'&quot;');
   out+='<div class="row"><div class="txt"><b>'+fmEscape(item.name)+'</b>'+(item.quantity?' · '+fmEscape(item.quantity):'')+'<div class="mut">'+fmEscape(item.context)+'</div></div><select aria-label="Статус продукта" onchange="fmDaySetStatus('+id+',this.value)">'+[['need','Купить'],['home','Есть дома'],['bought','Куплено']].map(([value,label])=>'<option value="'+value+'" '+(st===value?'selected':'')+'>'+label+'</option>').join('')+'</select></div>';
  });
- out+='<p><b>Купить: '+due+' позиций</b></p><button class="btn" onclick="fmDayAddToProducts('+i+')">＋ Добавить недостающее в «Продукты»</button></div>';
+ out+='<p><b>Купить: '+due+' позиций</b></p></div>';
  return out;
 }
 
@@ -1762,7 +1762,7 @@ function vFamilyMenu(){
  out+='<div class="card"><h3>🛒 Покупки на неделю</h3><p class="mut">Отметь то, что уже есть дома. Остальное можно добавить в действующий список «Продукты».</p>';
  let left=0;
  m.shopping.forEach(x=>{const done=!!m.shoppingChecks[x.id];if(!done)left++;out+='<label class="row"><input type="checkbox" '+(done?'checked':'')+' onchange="fmSetCheck(\''+fmEscape(x.id).replace(/'/g,'&#39;')+'\',this.checked)"><span class="txt">'+fmEscape(x.name)+' <span class="mut">'+fmEscape(x.quantity)+'</span><div class="mut">'+fmEscape(x.category)+'</div></span></label>'});
- out+='<p><b>Нужно проверить или купить: '+left+' из '+m.shopping.length+'</b></p><button class="btn g" onclick="fmAddToGroceries()">＋ Недостающее в раздел «Продукты»</button></div>';
+ out+='<p><b>Нужно проверить или купить: '+left+' из '+m.shopping.length+'</b></p><p class="mut">Отмечай наличие продуктов здесь — отдельный раздел «Продукты» скрыт.</p></div>';
  out+='<div class="card"><h3>📊 Калорийность по порциям</h3><p class="mut">Для каждого блюда укажи калории на 100 г готового блюда (по рецепту/этикетке) и вес порции в граммах. Пока поля не заполнены, суммы неполные. Для ребёнка нет цели ограничивать калории.</p><div id="fm_totals"></div></div>';
  m.days.forEach((day,i)=>{
   out+='<details class="card" '+(i===0?'open':'')+'><summary><b>'+fmEscape(day.name)+'</b></summary>';
@@ -2007,7 +2007,7 @@ function famIsChildEvent(x){
 function familyMigrateEvents(){
  familyRecords();
  let changed=false;
- const exists=(date,title)=>S.familyOutings.some(o=>o.date===date&&(o.title===title||/драмтеатр/.test(o.title+' '+title)));
+ const exists=(date,title)=>S.familyOutings.some(o=>o.date===date&&(o.title===title||(/драмтеатр/.test(o.title)&&/драмтеатр/.test(title))));
  const add=(date,time,title,venue,source)=>{
   if(!date||!title||exists(date,title))return;
   S.familyOutings.push({id:uid(),date,time,title,venue:venue||'',status:'planned',notes:'',source});changed=true;
@@ -2016,6 +2016,10 @@ function familyMigrateEvents(){
   if(x.familyOutingMoved||!famIsChildEvent(x)||!x.date)return;
   add(x.date,x.time||'',x.title,'','custom:'+x.id);
   x.familyOutingMoved=true;changed=true;
+ });
+ (EVENTS||[]).forEach((e,i)=>{
+  if(!famIsChildEvent({title:e[3]})||!e[0])return;
+  add(e[0],e[1]||'',e[3],e[4]||'','calendar:'+i);
  });
  (S.inbox||[]).forEach(x=>{
   if(x.familyOutingMoved||!famIsChildEvent(x))return;
