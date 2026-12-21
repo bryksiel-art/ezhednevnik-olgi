@@ -195,7 +195,9 @@ function agendaItemsFor(ds){
  const add=(icon,title,section,detail)=>rows.push({icon,title:String(title||''),section,detail:String(detail||'')});
  (S.inbox||[]).filter(x=>!x.done&&x.due===ds).forEach(x=>add('☑️',x.t,'inbox',x.category||'Задачи'));
  (S.docs||[]).filter(x=>!x.done&&x.date===ds).forEach(x=>add(x.type==='Красота'?'💅':'🩺',x.t,x.type==='Красота'?'beauty':'doc',x.time||''));
- (S.custom||[]).filter(x=>x.date===ds).forEach(x=>add(/^💅/.test(x.title||'')?'💅':'📍',x.title,/^💅/.test(x.title||'')?'beauty':'cal',x.time||''));
+ (S.custom||[]).filter(x=>x.date===ds&&!x.familyOutingMoved).forEach(x=>add(/^💅/.test(x.title||'')?'💅':'📍',x.title,/^💅/.test(x.title||'')?'beauty':'cal',x.time||''));
+ (S.familyOutings||[]).filter(x=>x.date===ds&&x.status!=='cancelled').forEach(x=>add('🎭',x.title,'outings',(x.time||'')+(x.venue?' · '+x.venue:'')));
+ (S.officialAppeals||[]).filter(x=>x.due===ds&&!['answered','closed'].includes(x.status)).forEach(x=>add('📨','Проверить ответ: '+x.recipient,'appeals',x.subject||''));
  (S.kind||[]).filter(x=>!x.done&&x.date===ds).forEach(x=>add('👧',x.t,'kind',''));
  (S.calls||[]).filter(x=>!x.done&&x.date===ds).forEach(x=>add('📞',x.t,'call',''));
  (S.orders||[]).filter(x=>!x.done&&x.delivery===ds).forEach(x=>add('📦',x.t,'buy',x.st||''));
@@ -2092,7 +2094,7 @@ function appealsTwoTemplates(){
  let added=0;
  names.forEach(recipient=>{
   if(S.officialAppeals.some(x=>x.recipient.toLocaleLowerCase('ru-RU')===recipient.toLocaleLowerCase('ru-RU')))return;
-  S.officialAppeals.push({id:uid(),recipient,subject:'Уточнить предмет направленного обращения',sentDate:'',channel:'',outgoing:'',incoming:'',due:'',status:'sent',answeredAt:'',answerNote:'',nextAction:'',notes:''});added++;
+  S.officialAppeals.push({id:uid(),recipient,subject:'Тема обращения — заполнить',sentDate:'',channel:'',outgoing:'',incoming:'',due:'',status:'sent',answeredAt:'',answerNote:'',nextAction:'',notes:''});added++;
  });
  save();render();toast('Карточек обращений добавлено: '+added);
 }
@@ -2126,33 +2128,25 @@ function vOfficialAppeals(){
 }
 familyRecords();
 familyMigrateEvents();
+if(!S.officialAppealsSeeded2026){appealsTwoTemplatesInitial();S.officialAppealsSeeded2026=true;save()}
+function appealsTwoTemplatesInitial(){
+ for(const recipient of ['Управление образования','Гимназия']){
+  if(!S.officialAppeals.some(x=>x.recipient.toLocaleLowerCase('ru-RU')===recipient.toLocaleLowerCase('ru-RU'))){
+   S.officialAppeals.push({id:uid(),recipient,subject:'Тема обращения — заполнить',sentDate:'',channel:'',outgoing:'',incoming:'',due:'',status:'sent',answeredAt:'',answerNote:'',nextAction:'',notes:''});
+  }
+ }
+}
 
 const VIEWS={home:v6home,outings:vFamilyOutings,appeals:vOfficialAppeals,week:v5week,routines:v5routines,inbox:vInbox,settings:vPhoneSettings,cal:vCalPlus,courses:vCourses,social:v5social,dr:vDr,doc:vDoc,beauty:vBeauty,cycle:vCycleDiary,kind:vKind,buy:v5orders,familymenu:vFamilyMenu,gift:vGift,fest:vFest,estate:vEstate,court:vCourt,heritage:vHeritage,call:vCall,notes:vNotes};
 function bellToggle(){S.bell=S.bell?0:1;save();const el=document.getElementById('bell');if(el){el.textContent=S.bell?'🔔':'🔕';el.setAttribute('aria-label',S.bell?'Выключить уведомления':'Включить уведомления')}if(!S.bell)document.getElementById('reminderPanel')?.remove();else remind()}
 const n0=new Date();document.getElementById('hdrdate').textContent=nice(iso(n0));
 renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':'🔕';remind();
 
-// Android home-screen voice shortcut. Launches the same app and local data store.
-(function setupHomeScreenVoiceShortcut(){
-  const params=new URLSearchParams(window.location.search);
-  if(params.get('voice')!=='1')return;
-  // Open the voice assistant directly. Automatic speech start can be blocked by
-  // Android/browser user-activation policy, so always leave manual start visible.
-  const run=()=>{
-    try {
-      go('assistant');
-      const input=document.getElementById('quickTask');
-      if(input){ input.setAttribute('aria-label','Продиктуй дела или введи текст'); }
-      const speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!speech){toast('Распознавание не поддерживается: можно записать текст');return;}
-      v6voiceStart();
-    } catch(e){
-      console.warn('Voice deep link could not auto-start', e);
-      try{go('inbox');toast('Нажми «🎤 Продиктовать», чтобы начать');}catch(_){}
-    }
-  };
-  // This runs after the original bootstrap, without changing the saved data schema.
-  if(document.readyState==='complete')run();else window.addEventListener('load',run,{once:true});
+// Old voice shortcut redirects to ordinary quick entry; no assistant UI.
+(function setupOldVoiceShortcut(){
+ if(new URLSearchParams(window.location.search).get('voice')!=='1')return;
+ const run=()=>{try{go('inbox');document.getElementById('quickTask')?.focus()}catch(e){console.warn('Quick entry shortcut',e)}};
+ if(document.readyState==='complete')run();else window.addEventListener('load',run,{once:true});
 })();
 
 /* Local-only records are loaded from the browser. No public defaults. */
