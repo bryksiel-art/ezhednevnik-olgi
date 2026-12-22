@@ -288,7 +288,7 @@ function vCal(){
   out+='<div class="'+cls+'" onclick="pickDay(\''+ds+'\')">'+d+'<span class="dots">'+(hasEv?'<i style="background:#e8794a"></i>':'')+(hasBd?'<i style="background:#d96a9b"></i>':'')+(hasDoc?'<i style="background:#5b8bd0"></i>':'')+'</span></div>'}
  out+='</div><div class="mut" style="margin-top:8px"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#e8794a"></i> учёба · <i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d96a9b"></i> день рождения · <i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#5b8bd0"></i> врач/запись</div></div>';
  out+='<div id="dayinfo" class="card"></div>';
- out+='<div class="card"><h3>➕ Своя встреча или событие</h3><div class="frm"><input type="date" id="cev_d"><input type="time" id="cev_t"><input type="text" id="cev_t2" placeholder="Что за встреча?" style="flex:2"><button class="add" onclick="addCustom()">＋</button></div></div>';
+
  return out}
 function addCustom(){const d=document.getElementById('cev_d').value,t2=document.getElementById('cev_t2').value.trim(),tm=document.getElementById('cev_t').value;if(!d||!t2){toast('Нужны дата и название');return}S.custom.push({id:uid(),date:d,time:tm,title:t2});save();render();toast('Добавлено!')}
 
