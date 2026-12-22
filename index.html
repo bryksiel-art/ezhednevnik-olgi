@@ -319,9 +319,45 @@ function vDr(){
  return out}
 function addDr(){const n=document.getElementById('dr_n').value.trim(),d=document.getElementById('dr_d').value;if(!n||!d){toast('Нужны имя и дата');return}S.dr.push({id:uid(),name:n,date:d});save();render();toast('Добавлено! 🎈')}
 
+
+/* Private medical appointments can be safely merged from a local JSON patch.
+   Never embed patient, doctor or address details into the public app source. */
+async function importDoctorAppointments(ev){
+ const file=ev.target.files?.[0];if(!file)return;
+ try{
+  if(file.size>100000)throw Error('Файл слишком большой');
+  const obj=JSON.parse(await file.text());
+  if(obj.format!=='olga-planner-medical-appointments-v1'||!Array.isArray(obj.appointments)||obj.appointments.length<1||obj.appointments.length>20)throw Error('Неверный формат файла записей');
+  const rows=obj.appointments.map(raw=>{
+   if(!raw||typeof raw!=='object')throw Error('Неполная запись');
+   const p={t:String(raw.t||'').trim(),date:String(raw.date||''),time:String(raw.time||''),sub:String(raw.sub||'').trim(),type:String(raw.type||'Малышка')};
+   if(!p.t||p.t.length>180||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p.time)||p.sub.length>350||!['Малышка','Себе'].includes(p.type))throw Error('Проверь данные и даты приёма');
+   return p;
+  });
+  const preview=rows.map(x=>x.date+' '+x.time+' — '+x.t+(x.sub?' ('+x.sub+')':'')).join('\n');
+  if(!confirm('Добавить или дополнить записи к врачам? Другие разделы не изменятся.\n\n'+preview))return;
+  if(!Array.isArray(S.docs))S.docs=[];
+  let created=0,updated=0;
+  rows.forEach(p=>{
+   const fingerprint=x=>String(x.t||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^а-яa-z]+/g,'');
+   const match=S.docs.find(x=>x.date===p.date&&x.type!=='Красота'&&(x.time===p.time||fingerprint(x).includes(fingerprint(p).slice(0,8))||fingerprint(p).includes(fingerprint(x).slice(0,8))));
+   if(!match){S.docs.push({id:uid(),done:0,...p});created++;return}
+   // Preserve the user's completion and additional notes while making the
+   // supplied appointment time/address available.
+   match.date=p.date;match.time=p.time;
+   if(!match.t||match.t.length<p.t.length)match.t=p.t;
+   if(p.sub&&!String(match.sub||'').includes(p.sub))match.sub=p.sub;
+   if(!match.type)match.type=p.type;
+   updated++;
+  });
+  save();render();toast('Записи к врачам: добавлено '+created+', обновлено '+updated);
+ }catch(e){alert('Не удалось добавить врачебные записи: '+e.message)}
+ finally{ev.target.value=''}
+}
+
 /* ===== ВРАЧИ И ЗАПИСИ ===== */
 function vDoc(){
- let out='<div class="card"><h3>🩺 Врачи и медицинские записи</h3><div class="frm"><input type="text" id="dc_t" placeholder="Что и к кому"><select id="dc_type" style="flex:0 0 40%"><option>Малышка</option><option>Себе</option></select><input type="date" id="dc_d" aria-label="Дата записи"><input type="time" id="dc_time" aria-label="Время записи"><button class="add" onclick="addDoc()">＋ Добавить</button></div><div class="mut">При указании времени приложение напомнит за день, за 2 часа и за 30 минут — когда эта страница открыта.</div>';
+ let out='<div class="card"><h3>🩺 Врачи и медицинские записи</h3><p class="mut">Загрузить личные записи из отдельного файла без замены остальных данных:</p><input type="file" accept=".json,application/json" aria-label="Добавить записи к врачам" onchange="importDoctorAppointments(event)"><div class="frm"><input type="text" id="dc_t" placeholder="Что и к кому"><select id="dc_type" style="flex:0 0 40%"><option>Малышка</option><option>Себе</option></select><input type="date" id="dc_d" aria-label="Дата записи"><input type="time" id="dc_time" aria-label="Время записи"><button class="add" onclick="addDoc()">＋ Добавить</button></div><div class="mut">При указании времени приложение напомнит за день, за 2 часа и за 30 минут — когда эта страница открыта.</div>';
  S.docs.forEach((x,i)=>{if(x.type==='Красота')return;out+='<div class="row'+(x.done?' done':'')+'"><input type="checkbox" '+(x.done?'checked':'')+' onchange="tog(\'docs\','+i+')"><div class="txt"><input value="'+safe(x.t)+'" onchange="edit(\'docs\','+i+',\'t\',this.value)"><div class="sub"><input class="in-sub" value="'+safe(x.sub||'')+'" placeholder="адрес, что взять" onchange="edit(\'docs\','+i+',\'sub\',this.value)"></div><div class="meta"><input type="date" aria-label="Дата" value="'+safe(x.date||'')+'" onchange="edit(\'docs\','+i+',\'date\',this.value);render()"><input type="time" aria-label="Время" value="'+safe(x.time||'')+'" onchange="edit(\'docs\','+i+',\'time\',this.value);render()"></div><span class="tag '+({Себе:'b',Малышка:'p',Красота:'y'})[x.type||'Себе']+'">'+safe(x.type||'Себе')+'</span></div><button class="del" onclick="del(\'docs\','+i+')">✕</button></div>'});
  return out+'</div>';
 }
