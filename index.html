@@ -237,7 +237,7 @@ function showMore(){renderTabs();const o=document.getElementById('moreOverlay');
 function closeMore(){const o=document.getElementById('moreOverlay');o.hidden=true;document.body.classList.remove('sheet-open')}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMore()});
 function go(id){if(!VIEWS[id])return;closeMore();cur=id;renderTabs();render()}
-function render(){const el=document.getElementById('view');el.innerHTML=VIEWS[cur]();if(cur==='cal'&&selectedCalendarDay)pickDay(selectedCalendarDay);window.scrollTo({top:0,behavior:'instant'});}
+function render(){const el=document.getElementById('view');el.innerHTML=VIEWS[cur]();if(cur==='cal')pickDay(selectedCalendarDay&&selectedCalendarDay.slice(0,7)===calY+'-'+String(calM+1).padStart(2,'0')?selectedCalendarDay:iso(new Date()).slice(0,7)===calY+'-'+String(calM+1).padStart(2,'0')?iso(new Date()):calY+'-'+String(calM+1).padStart(2,'0')+'-01');window.scrollTo({top:0,behavior:'instant'});}
 
 function tog(key,i){S[key][i].done=S[key][i].done?0:1;save();render()}
 function del(key,i){S[key].splice(i,1);save();render()}
@@ -1129,7 +1129,107 @@ function linkEditor(key,id){return '<div class="frm" style="align-items:center">
 function eventsLinksPanel(){const evs=EVENTS.map((e,i)=>({e,i})).filter(x=>dLeft(x.e[0])>=-1);let out='<div class="card"><h3>🔗 Ссылки на будущие занятия</h3><div class="mut">Добавляй ссылки из личных писем регистрации; пароли не сохраняй.</div>';
  evs.forEach(({e,i})=>out+='<div class="qitem"><b>'+safe(nice(e[0]))+' '+safe(e[1])+' — '+safe(e[3])+'</b>'+linkEditor(linkKeyEvent(i),'link_event_'+i)+'</div>');return out+'</div>'}
 function deleteCustom(id){S.custom=S.custom.filter(e=>e.id!==id);save();render()}
-function vCalPlus(){let html=vCal();html+='<div class="card"><h3>📍 Мои события</h3>';[...S.custom].filter(x=>!x.familyOutingMoved).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(e=>html+='<div class="qitem"><b>'+safe(nice(e.date))+' '+safe(e.time||'')+'</b> — '+safe(e.title)+' <button class="mini" onclick="deleteCustom(\''+e.id+'\')">✕</button></div>');return html+'</div>'}
+
+/* Unified agenda for every date. No new copies of personal records are made:
+   events, doctor visits, family outings and deadlines are read live. */
+function calendarDateRows(date){
+ const list=[];
+ EVENTS.forEach((e,i)=>{
+  if(e[0]!==date||S.familyOutings?.some(x=>x.source==='calendar:'+i))return;
+  list.push({date,time:e[1]||'',icon:'🎓',category:'Учёба и события',title:e[3]||'',detail:e[4]||'',section:'cal',sort:10});
+ });
+ agendaItemsFor(date).forEach(item=>{
+  const cat={
+   outings:'Мероприятия с Алёной',doc:'Врачи и записи',beauty:'Красота и уход',
+   appeals:'Контроль обращений',court:'Судебные дела',inbox:'Задачи',
+   social:'Соцсети',kind:'Детский сад',dr:'Дни рождения',fest:'Праздники',
+   call:'Звонки',heritage:'Наследие',buy:'Заказы и покупки',routines:'Регулярные дела',
+   cal:'Личные мероприятия'
+  }[item.section]||'Дела и события';
+  const tm=(item.detail||'').match(/(?:^|\s)([01]\d|2[0-3]):[0-5]\d(?=\s|$|·)/);
+  const time=tm?tm[0].trim():'';
+  list.push({date,time,icon:item.icon,category:cat,title:item.title,detail:item.detail,section:item.section,sort:item.section==='outings'?0:item.section==='doc'?1:2});
+ });
+ return list.sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.sort-b.sort||a.title.localeCompare(b.title,'ru'));
+}
+function calendarFutureDates(){
+ const today=iso(new Date()),dates=new Set();
+ EVENTS.forEach((e,i)=>{if(e[0]>=today&&!S.familyOutings?.some(x=>x.source==='calendar:'+i))dates.add(e[0])});
+ (S.familyOutings||[]).forEach(x=>{if(x.date>=today&&x.status!=='cancelled')dates.add(x.date)});
+ (S.officialAppeals||[]).forEach(x=>{if(x.due>=today&&!['answered','closed'].includes(x.status))dates.add(x.due)});
+ (S.docs||[]).forEach(x=>{if(x.date>=today&&!x.done)dates.add(x.date)});
+ (S.custom||[]).forEach(x=>{if(x.date>=today&&!x.familyOutingMoved)dates.add(x.date)});
+ (S.inbox||[]).forEach(x=>{if(x.due>=today&&!x.done&&!x.familyOutingMoved)dates.add(x.due)});
+ (S.kind||[]).forEach(x=>{if(x.date>=today&&!x.done)dates.add(x.date)});
+ (S.calls||[]).forEach(x=>{if(x.date>=today&&!x.done)dates.add(x.date)});
+ (S.orders||[]).forEach(x=>{if(x.delivery>=today&&!x.done)dates.add(x.delivery)});
+ (S.social||[]).forEach(x=>{if(x.publishDate>=today&&!x.done)dates.add(x.publishDate)});
+ (S.courtCases||[]).forEach(x=>{if(x.prepDue>=today&&!x.done)dates.add(x.prepDue);if(x.hearing&&x.hearing.slice(0,10)>=today)dates.add(x.hearing.slice(0,10))});
+ (S.heritageTasks||[]).forEach(x=>{if(x.due>=today&&!x.done)dates.add(x.due)});
+ // Birthdays and anniversaries recur annually, even though their saved year is historic.
+ (S.dr||[]).forEach(x=>{
+  const md=String(x.date||'').slice(5);
+  if(!/^\d\d-\d\d$/.test(md))return;
+  const year=Number(today.slice(0,4));
+  for(let y=year;y<=year+1;y++){const d=y+'-'+md;if(d>=today&&!Number.isNaN(Date.parse(d+'T12:00:00Z')))dates.add(d)}
+ });
+ const spouseMD=String(S.fam?.spouse||'').slice(5);
+ if(/^\d\d-\d\d$/.test(spouseMD)){
+  for(let y=Number(today.slice(0,4));y<=Number(today.slice(0,4))+1;y++){const d=y+'-'+spouseMD;if(d>=today)dates.add(d)}
+ }
+ (S.routines||[]).forEach(r=>{
+  if(!r.active)return;
+  for(let n=0;n<31;n++){
+   const d=new Date();d.setDate(d.getDate()+n);const date=iso(d);
+   if(v5dueRoutine(r,date)&&!(r.completed||[]).includes(date))dates.add(date);
+  }
+ });
+ // The Advent is seasonal; include its days in December 2026 only.
+ if(today<='2026-12-31'){
+  for(let n=1;n<=31;n++){
+   const d='2026-12-'+String(n).padStart(2,'0');
+   if(d>=today&&((S.advent||[])[n-1]&&!S.adventDone?.[n-1]))dates.add(d);
+  }
+ }
+ return [...dates].sort().filter(d=>calendarDateRows(d).length>0);
+}
+function calendarAgendaCard(dates,heading,emptyMessage){
+ let out='<div class="card"><h3>'+heading+'</h3>';
+ if(!dates.length)return out+'<p class="mut">'+emptyMessage+'</p></div>';
+ dates.forEach(ds=>{
+  const entries=calendarDateRows(ds);
+  if(!entries.length)return;
+  out+='<div class="v6line"><div class="v6flex"><b>📅 '+safe(nice(ds))+'</b><button class="mini" onclick="calendarOpenDate(\''+ds+'\')">Показать день</button></div>';
+  entries.forEach(e=>{
+   out+='<div style="padding:7px 0;border-bottom:1px solid #eee5db"><div><b>'+safe(e.time||'В течение дня')+'</b> '+e.icon+' '+safe(e.title)+'</div><div class="mut">'+safe(e.category)+(e.detail?' · '+safe(e.detail):'')+'</div></div>';
+  });
+  out+='</div>';
+ });
+ return out+'</div>';
+}
+function calendarOpenDate(ds){
+ const [y,m]=ds.split('-').map(Number);calY=y;calM=m-1;
+ selectedCalendarDay=ds;render();
+}
+function vCalPlus(){
+ const today=iso(new Date());
+ const start=calY+'-'+String(calM+1).padStart(2,'0')+'-01';
+ const last=new Date(calY,calM+1,0).getDate();
+ const end=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(last).padStart(2,'0');
+ const days=[];
+ for(let n=1;n<=last;n++){
+  const ds=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(n).padStart(2,'0');
+  if(calendarDateRows(ds).length)days.push(ds);
+ }
+ let out='<div class="card"><h3>🗓️ Все мои запланированные события</h3><p class="mut">В одном месте: мероприятия с Алёной, врачи, личные встречи, занятия, судебные сроки, обращения и дела с датой. События автоматически отражают изменения в своих разделах.</p></div>';
+ out+=vCal();
+ out+=calendarAgendaCard(days,'📋 Все записи за '+safe(new Date(calY,calM,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'})), 'На этот месяц нет записей с датой.');
+ const future=calendarFutureDates();
+ out+=calendarAgendaCard(future,'⏭️ Всё предстоящее · '+future.reduce((n,d)=>n+calendarDateRows(d).length,0)+' событий', 'Сейчас нет будущих записей с указанной датой.');
+ out+='<div class="card"><h3>＋ Добавить встречу или событие</h3><div class="frm"><input type="date" id="cev_d" value="'+today+'"><input type="time" id="cev_t"><input type="text" id="cev_t2" placeholder="Что запланировано?" style="flex:2"><button class="add" onclick="addCustom()">＋</button></div><p class="mut">Для посещений с Алёной удобнее использовать отдельный раздел «Мероприятия с Алёной».</p></div>';
+ return out;
+}
+
 function vHomePlus(){
  const n=new Date(),today=iso(n),tasks=S.inbox.filter(x=>!x.done&&!x.familyOutingMoved).sort(inboxSort);
  const priority=tasks.filter(x=>x.due&&dLeft(x.due)<=1||x.priority==='важно'||x.priority==='срочно');
