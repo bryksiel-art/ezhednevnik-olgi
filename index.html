@@ -208,16 +208,20 @@ function agendaItemsFor(ds){
  (S.courtCases||[]).filter(x=>!x.done&&x.prepDue===ds).forEach(x=>add('📝','Дело '+x.name+': '+(x.prepare||'Подготовить документы'),'court','срок подготовки'));
 
  (S.heritageTasks||[]).filter(x=>!x.done&&x.due===ds).forEach(x=>add('📜',x.t,'heritage',''));
- if(ds>='2026-11-30'&&ds<='2026-12-31'){
-    (S.advent||[]).slice(0,31).forEach((item,i)=>{
-      const day=i+1;if(!item||item.skipped)return;
-      if(adventDayDate(day)===ds&&!S.adventDone[i])add('🎁','Адвент Алёны: '+item.t,'fest','игра дома');
-      if(adventYesterday(day)===ds&&!(S.adventPrepDone||[])[i])add('🌙','Подготовить адвент на '+day+' декабря: '+item.t,'fest',adventPreparationText(day));
-    });
-  }
+ // Home-only Advent tasks. Never add them to the shared calendar agenda.
  const spouseDate=S.fam&&S.fam.spouse;
  if(spouseDate&&String(spouseDate).slice(5)===ds.slice(5)&&!rows.some(x=>x.section==='dr'&&/максимус|муж/i.test(x.title)))add('🎂','День рождения мужа','fest','ежегодно');
  return rows;
+}
+function adventDayItems(ds){
+ const tasks=[];
+ if(ds<'2026-11-30'||ds>'2026-12-31')return tasks;
+ (S.advent||[]).slice(0,31).forEach((item,i)=>{
+  const day=i+1;if(!item||item.skipped)return;
+  if(adventDayDate(day)===ds&&!S.adventDone[i])tasks.push({icon:'🎁',title:'Адвент Алёны: '+item.t,section:'fest',detail:'игра дома'});
+  if(adventYesterday(day)===ds&&!(S.adventPrepDone||[])[i])tasks.push({icon:'🌙',title:'Подготовить адвент на '+day+' декабря: '+item.t,section:'fest',detail:adventPreparationText(day)});
+ });
+ return tasks;
 }
 function agendaItemsHtml(ds){
  return agendaItemsFor(ds).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+(x.detail?' <span class="mut">· '+safe(x.detail)+'</span>':'')+' <button class="mini" onclick="go(\''+x.section+'\')">Раздел →</button></div>').join('');
@@ -1184,13 +1188,6 @@ function calendarFutureDates(){
    if(v5dueRoutine(r,date)&&!(r.completed||[]).includes(date))dates.add(date);
   }
  });
- // The Advent is seasonal; include its days in December 2026 only.
- if(today<='2026-12-31'){
-  for(let n=1;n<=31;n++){
-   const d='2026-12-'+String(n).padStart(2,'0');
-   if(d>=today&&((S.advent||[])[n-1]&&!S.adventDone?.[n-1]))dates.add(d);
-  }
- }
  return [...dates].sort().filter(d=>calendarDateRows(d).length>0);
 }
 function calendarAgendaCard(dates,heading,emptyMessage){
@@ -1249,7 +1246,7 @@ function vHomePlus(){
  out+='</div>';
  if(overdue.length)out+='<div class="card"><h3 class="danger">↪ Перенос незавершённых дел: '+overdue.length+'</h3><p class="mut">Они не пропадают и остаются на главном экране. Первоначальный срок сохраняется при переносе.</p><button class="btn" onclick="moveOverdueToToday()">Перенести все на сегодня</button> <button class="btn" onclick="go(\'inbox\')">По одному</button></div>';
  const crossToday=agendaItemsFor(today);out+='<div class="card"><h3>📅 Сегодня ('+(meetings.length+crossToday.length)+')</h3>';
- meetings.forEach(e=>out+='<div class="digestline"><b>'+safe(e[1]||'весь день')+'</b> — '+safe(e[3])+'</div>');out+=agendaItemsHtml(today);if(!meetings.length&&!crossToday.length)out+='<div class="mut">Мероприятий нет.</div>';out+='</div>';
+ meetings.forEach(e=>out+='<div class="digestline"><b>'+safe(e[1]||'весь день')+'</b> — '+safe(e[3])+'</div>');out+=agendaItemsHtml(today);out+=adventDayItems(today).map(x=>'<div class="qitem">'+x.icon+' '+safe(x.title)+'</div>').join('');if(!meetings.length&&!crossToday.length)out+='<div class="mut">Мероприятий нет.</div>';out+='</div>';
  const links=EVENTS.map((e,i)=>({e,i})).filter(({e,i})=>e[0]===today&&resolvedEventLink(i));
  if(links.length)out+='<div class="card"><h3>🔗 Подключиться сегодня</h3>'+links.map(({e,i})=>'<div class="qitem">'+safe(e[3])+' '+eventLinkButton(i)+'</div>').join('')+'</div>';
  if(spouse&&spouse.days<=30)out+='<div class="card"><h3>🎂 День рождения супруга</h3><p>'+safe(nice(iso(spouse.date)))+' — через '+spouse.days+' дн.</p><button class="btn" onclick="go(\'fest\')">Подготовка</button></div>';
