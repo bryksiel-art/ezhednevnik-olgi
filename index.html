@@ -1211,22 +1211,28 @@ function calendarOpenDate(ds){
  const [y,m]=ds.split('-').map(Number);calY=y;calM=m-1;
  selectedCalendarDay=ds;render();
 }
-function vCalPlus(){
- const today=iso(new Date());
- const start=calY+'-'+String(calM+1).padStart(2,'0')+'-01';
- const last=new Date(calY,calM+1,0).getDate();
- const end=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(last).padStart(2,'0');
- const days=[];
- for(let n=1;n<=last;n++){
-  const ds=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(n).padStart(2,'0');
-  if(calendarDateRows(ds).length)days.push(ds);
+function calendarEnsureSpecialEvent(){
+ // Confirmed event date supplied by owner, but its time was not supplied.
+ // Add only to this browser's private state, never replace user's own entry.
+ if(S.calendarTelemostChecked20261225)return;
+ const title='Телемост с Дедом Морозом',date='2026-12-25';
+ const exists=(S.custom||[]).some(e=>e.date===date&&/телемост.*дед|дед.*телемост/i.test(e.title||''))
+   ||(S.familyOutings||[]).some(e=>e.date===date&&/телемост.*дед|дед.*телемост/i.test(e.title||''))
+   ||(S.privateEventsV26||[]).some(e=>e[0]===date&&/телемост.*дед|дед.*телемост/i.test(e[3]||''));
+ if(!exists){
+  if(!Array.isArray(S.custom))S.custom=[];
+  S.custom.push({id:uid(),date,time:'',title,notes:'Время не указано — уточнить',source:'user-confirmed-2026-12-25'});
  }
- let out='<div class="card"><h3>🗓️ Все мои запланированные события</h3><p class="mut">В одном месте: мероприятия с Алёной, врачи, личные встречи, занятия, судебные сроки, обращения и дела с датой. События автоматически отражают изменения в своих разделах.</p></div>';
+ S.calendarTelemostChecked20261225=true;
+ save();
+}
+function vCalPlus(){
+ calendarEnsureSpecialEvent();
+ let out='<div class="card"><h3>🗓️ Мой календарь</h3><p class="mut">Все события, записи к врачам, мероприятия с Алёной, занятия и контрольные сроки видны по датам ниже.</p></div>';
  out+=vCal();
- out+=calendarAgendaCard(days,'📋 Все записи за '+safe(new Date(calY,calM,1).toLocaleDateString('ru-RU',{month:'long',year:'numeric'})), 'На этот месяц нет записей с датой.');
  const future=calendarFutureDates();
- out+=calendarAgendaCard(future,'⏭️ Всё предстоящее · '+future.reduce((n,d)=>n+calendarDateRows(d).length,0)+' событий', 'Сейчас нет будущих записей с указанной датой.');
- out+='<div class="card"><h3>＋ Добавить встречу или событие</h3><div class="frm"><input type="date" id="cev_d" value="'+today+'"><input type="time" id="cev_t"><input type="text" id="cev_t2" placeholder="Что запланировано?" style="flex:2"><button class="add" onclick="addCustom()">＋</button></div><p class="mut">Для посещений с Алёной удобнее использовать отдельный раздел «Мероприятия с Алёной».</p></div>';
+ out+=calendarAgendaCard(future,'⏭️ Предстоящие события · '+future.reduce((n,d)=>n+calendarDateRows(d).length,0), 'Нет будущих событий с указанной датой.');
+ out+='<div class="card"><h3>＋ Добавить встречу или событие</h3><div class="frm"><input type="date" id="cev_d" value="'+iso(new Date())+'"><input type="time" id="cev_t"><input type="text" id="cev_t2" placeholder="Что запланировано?" style="flex:2"><button class="add" onclick="addCustom()">＋</button></div><p class="mut">Врачебные записи вводятся в разделе «Врачи и записи» и сразу отображаются в календаре. Время телемоста 25 декабря пока не указано.</p></div>';
  return out;
 }
 
