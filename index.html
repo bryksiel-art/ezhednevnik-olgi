@@ -347,7 +347,7 @@ async function importDoctorAppointments(ev){
    match.date=p.date;match.time=p.time;
    if(!match.t||match.t.length<p.t.length)match.t=p.t;
    if(p.sub&&!String(match.sub||'').includes(p.sub))match.sub=p.sub;
-   if(!match.type)match.type=p.type;
+   match.type=p.type;
    updated++;
   });
   save();render();toast('Записи к врачам: добавлено '+created+', обновлено '+updated);
