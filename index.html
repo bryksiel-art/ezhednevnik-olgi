@@ -729,7 +729,7 @@ function tomorrowISO(){const d=new Date();d.setDate(d.getDate()+1);return iso(d)
 function taskHtml(x){const cats=['Личное','Малышка','Здоровье','Садик','Дом','Покупки','Подарки','Учёба','Академия семьи','Детская афиша','Мама-юрист','Недвижимость'];const priorities=['обычно','важно','срочно'];
  return `<div class="qitem" style="${x.done?'opacity:.55':''}"><div class="topline"><label style="display:flex;gap:8px;align-items:flex-start;flex:1"><input type="checkbox" ${x.done?'checked':''} onchange="updInbox('${x.id}','done',this.checked?1:0)" style="width:18px;height:18px"><span style="${x.done?'text-decoration:line-through':''}">${safe(x.t)}</span></label><button class="mini" title="Удалить" onclick="removeInbox('${x.id}')">✕</button></div><div class="meta"><select aria-label="Категория" onchange="updInbox('${x.id}','category',this.value)">${cats.map(c=>`<option ${x.category===c?'selected':''}>${c}</option>`).join('')}</select><input aria-label="Срок" type="date" value="${safe(x.due||'')}" onchange="updInbox('${x.id}','due',this.value)"><select aria-label="Приоритет" onchange="updInbox('${x.id}','priority',this.value)">${priorities.map(p=>`<option ${x.priority===p?'selected':''}>${p}</option>`).join('')}</select><select aria-label="Время на задачу" onchange="updInbox('${x.id}','minutes',Number(this.value))">${[5,10,15,25,40,60,90].map(m=>`<option value="${m}" ${(Number(x.minutes)||15)===m?'selected':''}>${m} мин</option>`).join('')}</select></div><div class="section-hint ${x.due&&dLeft(x.due)<0&&!x.done?'overdue':''}">${dueLabel(x)}${x.originalDue?' · исходный срок '+nice(x.originalDue):''}</div>${!x.done&&x.due&&dLeft(x.due)<0?`<button class="mini" onclick="moveTask('${x.id}',iso(new Date()))">↪ На сегодня</button> <button class="mini" onclick="moveTask('${x.id}',tomorrowISO())">На завтра</button>`:''}</div>`
 }
-function vInbox(){const open=S.inbox.filter(x=>!x.done).sort(inboxSort);const done=S.inbox.filter(x=>x.done);const missed=open.filter(x=>x.due&&dLeft(x.due)<0).length;return `<div class="card"><h3>⚡ Записать мысль за несколько секунд</h3>${quickInbox()}<div class="section-hint">Сначала записывай, позже назначай дату, категорию и приоритет.</div></div><div class="card"><h3>📥 Мои задачи (${open.length})</h3>${missed?`<p class="section-hint">${missed} незавершённых дел с прошедшим сроком продолжают отображаться. <button class="mini" onclick="moveOverdueToToday()">↪ Все на сегодня</button></p>`:''}${open.length?open.map(taskHtml).join(''):'<div class="mut">Пока всё разобрано.</div>'}</div><details class="card"><summary>✅ Выполнено (${done.length})</summary>${done.map(taskHtml).join('')}</details>`}
+function vInbox(){const open=S.inbox.filter(x=>!x.done&&!x.familyOutingMoved).sort(inboxSort);const done=S.inbox.filter(x=>x.done&&!x.familyOutingMoved);const missed=open.filter(x=>x.due&&dLeft(x.due)<0).length;return `<div class="card"><h3>⚡ Записать мысль за несколько секунд</h3>${quickInbox()}<div class="section-hint">Сначала записывай, позже назначай дату, категорию и приоритет.</div></div><div class="card"><h3>📥 Мои задачи (${open.length})</h3>${missed?`<p class="section-hint">${missed} незавершённых дел с прошедшим сроком продолжают отображаться. <button class="mini" onclick="moveOverdueToToday()">↪ Все на сегодня</button></p>`:''}${open.length?open.map(taskHtml).join(''):'<div class="mut">Пока всё разобрано.</div>'}</div><details class="card"><summary>✅ Выполнено (${done.length})</summary>${done.map(taskHtml).join('')}</details>`}
 
 /* Password-protected portable backup. Password stays in memory; no service or
    external endpoint receives it. Crypto: PBKDF2-SHA256 + AES-256-GCM. */
@@ -1131,12 +1131,12 @@ function eventsLinksPanel(){const evs=EVENTS.map((e,i)=>({e,i})).filter(x=>dLeft
 function deleteCustom(id){S.custom=S.custom.filter(e=>e.id!==id);save();render()}
 function vCalPlus(){let html=vCal();html+='<div class="card"><h3>📍 Мои события</h3>';[...S.custom].filter(x=>!x.familyOutingMoved).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(e=>html+='<div class="qitem"><b>'+safe(nice(e.date))+' '+safe(e.time||'')+'</b> — '+safe(e.title)+' <button class="mini" onclick="deleteCustom(\''+e.id+'\')">✕</button></div>');return html+'</div>'}
 function vHomePlus(){
- const n=new Date(),today=iso(n),tasks=S.inbox.filter(x=>!x.done).sort(inboxSort);
+ const n=new Date(),today=iso(n),tasks=S.inbox.filter(x=>!x.done&&!x.familyOutingMoved).sort(inboxSort);
  const priority=tasks.filter(x=>x.due&&dLeft(x.due)<=1||x.priority==='важно'||x.priority==='срочно');
  const overdue=tasks.filter(x=>x.due&&dLeft(x.due)<0);
  const docs=S.docs.filter(x=>!x.done&&x.date&&dLeft(x.date)>=0&&dLeft(x.date)<=7).sort((a,b)=>a.date.localeCompare(b.date));
  const spouse=spouseNext();
- const meetings=EVENTS.filter(e=>e[0]===today).concat(S.custom.filter(e=>e.date===today).map(e=>[e.date,e.time,'',e.title,'Моя встреча','']));
+ const meetings=EVENTS.filter((e,i)=>e[0]===today&&!S.familyOutings?.some(x=>x.source==='calendar:'+i)).concat(S.custom.filter(e=>e.date===today&&!e.familyOutingMoved).map(e=>[e.date,e.time,'',e.title,'Моя встреча','']));
  let out='<div class="card"><h3>⚡ Не забыть</h3>'+quickInbox()+'</div>';
  out+='<div class="card"><div class="topline"><h3>🎯 Главное сейчас</h3><button class="chipbutton" onclick="go(\'inbox\')">Все задачи →</button></div>';
  out+=priority.slice(0,7).map(x=>'<div class="qitem"><label><input type="checkbox" onchange="updInbox(\''+x.id+'\',\'done\',this.checked?1:0)"> <b>'+safe(x.t)+'</b></label><div class="section-hint">'+safe(x.category)+' · '+safe(dueLabel(x))+' · '+safe(x.priority)+'</div></div>').join('')||'<div class="mut">Нет срочных задач: можно выбрать дело из общего списка.</div>';
@@ -1215,7 +1215,7 @@ function pickDay(ds){selectedCalendarDay=ds;let out='<h3>'+safe(nice(ds))+'</h3>
 }
 function digestText(){const n=new Date();let out='Ежедневник — '+nice(iso(n));const appointments=todayEvents();out+='\n\nСЕГОДНЯ:';
  appointments.forEach(x=>out+='\n• '+(x.time||'')+' '+x.n);if(!appointments.length)out+='\n• Нет мероприятий';
- const tasks=S.inbox.filter(x=>!x.done).sort(inboxSort);out+='\n\nЗАДАЧИ ('+tasks.length+'):';tasks.forEach(x=>out+='\n• '+x.t+' — '+dueLabel(x)+(x.originalDue?' (было '+nice(x.originalDue)+')':''));
+ const tasks=S.inbox.filter(x=>!x.done&&!x.familyOutingMoved).sort(inboxSort);out+='\n\nЗАДАЧИ ('+tasks.length+'):';tasks.forEach(x=>out+='\n• '+x.t+' — '+dueLabel(x)+(x.originalDue?' (было '+nice(x.originalDue)+')':''));
  const spouse=spouseNext();if(spouse&&spouse.days<=30)out+='\n\nДР супруга — через '+spouse.days+' дн.';
  const docs=S.docs.filter(x=>!x.done&&x.date&&dLeft(x.date)>=0&&dLeft(x.date)<=7);if(docs.length)out+='\n\nЗАПИСИ: '+docs.map(x=>'\n• '+nice(x.date)+' '+(x.time||'')+' '+x.t).join('');
  const o=openCount();out+='\n\nНЕЗАКРЫТЫЕ ДЕЛА: '+Object.entries(o).map(([k,v])=>k+': '+v).join(', ');return out;
@@ -1466,7 +1466,7 @@ function v6FreeTimeCandidates(){
   if(!opts.includeFuture&&due&&due>today)return;
   records.push({id:String(x.id),key,title:String(x.t),category,focus,minutes:Math.max(5,Math.round(duration)),due,priority:x.priority||'обычно',source:x});
  };
- (S.inbox||[]).filter(x=>!v6IsScheduledEventText(x)).forEach(x=>add('inbox',x,x.category||'Личное',/Академия семьи|Детская афиша|Мама-юрист|Учёба|Цифровая колыбель|Бизнес-лаборатория|БАНКРОЛОТ/.test(x.category||'')?'Мои проекты':/Дом|Покупки|Садик|Малышка/.test(x.category||'')?'Дом и семья': 'Для себя',20,{includeFuture:true}));
+ (S.inbox||[]).filter(x=>!x.familyOutingMoved&&!v6IsScheduledEventText(x)).forEach(x=>add('inbox',x,x.category||'Личное',/Академия семьи|Детская афиша|Мама-юрист|Учёба|Цифровая колыбель|Бизнес-лаборатория|БАНКРОЛОТ/.test(x.category||'')?'Мои проекты':/Дом|Покупки|Садик|Малышка/.test(x.category||'')?'Дом и семья': 'Для себя',20,{includeFuture:true}));
  (S.calls||[]).forEach(x=>add('calls',x,'Звонки','Дом и семья',10,{sampleKey:'calls',includeFuture:true}));
  (S.kind||[]).forEach(x=>add('kind',x,'Садик','Дом и семья',15,{sampleKey:'kind',includeFuture:true}));
  
