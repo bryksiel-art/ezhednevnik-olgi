@@ -94,6 +94,38 @@ input,textarea,select,button{font-family:inherit}input[type=checkbox]{accent-col
 @media(max-width:768px){nav#tabs{display:none}.bottom-nav{display:flex}header.new-header{padding:14px 16px 17px}main#view{padding:15px 12px 110px}.quick-action span{font-size:10px}.v5week{grid-template-columns:1fr!important}}
 @media(max-width:380px){.more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-action span{display:none}}
 @media(min-width:769px){.bottom-nav{display:none}}
+
+/* Compact event-first calendar (v45) */
+.calendar-intro{margin-bottom:8px}
+.calendar-panel{padding:10px 12px!important}
+.calendar-panel .calhead{margin:0 0 8px}
+.calendar-panel .calhead .btn{min-width:34px;padding:5px 8px}
+.calendar-grid{gap:4px!important;align-items:stretch}
+.calendar-grid .dow{padding:2px 0 5px}
+.calendar-grid .calendar-date{min-width:0!important;min-height:62px;max-height:72px;height:68px;aspect-ratio:auto!important;background:#fff;border:1px solid #ede7e3;border-radius:8px;padding:4px 2px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:3px;cursor:pointer;text-align:center;overflow:hidden;font-size:12px}
+.calendar-grid .calendar-date.has-events{background:#fffaf4;border-color:#efddc8}
+.calendar-grid .calendar-date.today{outline:2px solid var(--acc)}
+.calendar-grid .calendar-date.calendar-selected{background:#fff0e6;border-color:#d98972}
+.calendar-number{font-weight:700;font-size:12px;line-height:15px}
+.calendar-pill{display:flex;align-items:center;gap:2px;max-width:100%;width:100%;padding:1px 2px;border-radius:3px;line-height:13px;font-size:10px;color:#66483d;background:#f4e3d2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-pill.calendar-doctor{background:#dcecfb;color:#30556b}
+.calendar-pill.calendar-family{background:#fce5eb;color:#754858}
+.calendar-pill.calendar-appeal{background:#f0e5ff;color:#604875}
+.calendar-event-icon{flex:0 0 auto;font-size:10px}
+.calendar-event-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-more{font-size:10px;color:#78685e;line-height:11px}
+.calendar-tip{font-size:11px;margin:6px 0 0}
+.calendar-day-detail{border:1px solid #eee6de}
+@media(max-width:600px){
+ .calendar-grid{gap:2px!important}
+ .calendar-grid .calendar-date{height:51px;min-height:51px;max-height:51px;padding:3px 1px;gap:1px}
+ .calendar-number{font-size:12px}
+ .calendar-pill{font-size:10px;justify-content:center;line-height:14px;padding:0 1px}
+ .calendar-event-text{display:none}
+ .calendar-event-icon{font-size:11px}
+ .calendar-more{font-size:9px}
+}
+
 </style><link rel="manifest" href="./manifest.webmanifest">
 
 <link rel="icon" type="image/png" href="./icon-192.png">
@@ -277,23 +309,48 @@ function shareDigest(){const t=digestText();if(navigator.share){navigator.share(
 
 /* ===== КАЛЕНДАРЬ ===== */
 let calY=new Date().getFullYear(),calM=new Date().getMonth();
+function calendarCompactLabel(item){
+ const name=String(item.title||'').trim();
+ const section=item.section;
+ if(section==='doc'||section==='beauty'){
+  if(/педиатр/i.test(name))return 'Педиатр';
+  if(/офтальмолог/i.test(name))return 'Офтальмолог';
+  if(/стоматолог/i.test(name))return 'Стоматолог';
+  return name.replace(/^(запись|при[её]м)\s*(к|на)?\s*/i,'').slice(0,35);
+ }
+ if(/телемост/i.test(name))return 'Телемост';
+ if(/дед[а-я]* мороза/i.test(name))return 'Дед Мороз';
+ if(section==='outings')return name.replace(/^мероприятие\s*[:—-]?\s*/i,'').slice(0,35);
+ if(section==='appeals')return 'Ответ на письмо';
+ return name.length>28?name.slice(0,27)+'…':name;
+}
 function vCal(){
  const mn=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
- let out='<div class="card"><div class="calhead"><button class="btn" onclick="calM--;if(calM<0){calM=11;calY--}render()">←</button><b>'+mn[calM]+' '+calY+'</b><button class="btn" onclick="calM++;if(calM>11){calM=0;calY++}render()">→</button></div>';
- const first=new Date(calY,calM,1);let shift=(first.getDay()+6)%7;const dim=new Date(calY,calM+1,0).getDate();
- out+='<div class="grid"><div class="dow">пн</div><div class="dow">вт</div><div class="dow">ср</div><div class="dow">чт</div><div class="dow">пт</div><div class="dow">сб</div><div class="dow">вс</div>';
- for(let i=0;i<shift;i++)out+='<div class="day"></div>';
- for(let d=1;d<=dim;d++){const ds=calY+'-'+('0'+(calM+1)).slice(-2)+'-'+('0'+d).slice(-2);
-  const hasEv=EVENTS.some((e,i)=>e[0]===ds&&!S.familyOutings?.some(x=>x.source==='calendar:'+i))||agendaItemsFor(ds).some(x=>!['dr','doc','beauty'].includes(x.section));
-  const hasBd=agendaItemsFor(ds).some(x=>x.section==='dr'||x.section==='fest');
-  const hasDoc=agendaItemsFor(ds).some(x=>x.section==='doc'||x.section==='beauty');
-  let cls='day';if(hasEv)cls+=' ev';if(hasBd)cls+=' bd';if(hasDoc)cls+=' doc';
-  if(ds==iso(new Date()))cls+=' today';
-  out+='<div class="'+cls+'" onclick="pickDay(\''+ds+'\')">'+d+'<span class="dots">'+(hasEv?'<i style="background:#e8794a"></i>':'')+(hasBd?'<i style="background:#d96a9b"></i>':'')+(hasDoc?'<i style="background:#5b8bd0"></i>':'')+'</span></div>'}
- out+='</div><div class="mut" style="margin-top:8px"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#e8794a"></i> учёба · <i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d96a9b"></i> день рождения · <i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#5b8bd0"></i> врач/запись</div></div>';
- out+='<div id="dayinfo" class="card"></div>';
-
- return out}
+ let out='<div class="card calendar-panel"><div class="calhead"><button class="btn" aria-label="Предыдущий месяц" onclick="calM--;if(calM<0){calM=11;calY--}selectedCalendarDay=null;render()">←</button><b>'+mn[calM]+' '+calY+'</b><button class="btn" aria-label="Следующий месяц" onclick="calM++;if(calM>11){calM=0;calY++}selectedCalendarDay=null;render()">→</button></div>';
+ const first=new Date(calY,calM,1),shift=(first.getDay()+6)%7,dim=new Date(calY,calM+1,0).getDate();
+ out+='<div class="grid calendar-grid"><div class="dow">пн</div><div class="dow">вт</div><div class="dow">ср</div><div class="dow">чт</div><div class="dow">пт</div><div class="dow">сб</div><div class="dow">вс</div>';
+ for(let i=0;i<shift;i++)out+='<span class="calendar-blank"></span>';
+ for(let d=1;d<=dim;d++){
+  const ds=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const entries=calendarDateRows(ds),selected=ds===selectedCalendarDay,today=ds===iso(new Date());
+  const cls='day calendar-date'+(today?' today':'')+(selected?' calendar-selected':'')+(entries.length?' has-events':'');
+  const items=entries.slice(0,2).map(x=>{
+   const type=x.section==='doc'?'doctor':x.section==='outings'?'family':x.section==='appeals'?'appeal':'general';
+   return '<span class="calendar-pill calendar-'+type+'" title="'+safe(x.title)+(x.time?' · '+safe(x.time):'')+'"><span class="calendar-event-icon">'+x.icon+'</span><span class="calendar-event-text">'+safe(calendarCompactLabel(x))+'</span></span>';
+  }).join('');
+  out+='<button type="button" class="'+cls+'" aria-label="'+safe(ds+': '+(entries.length?entries.map(e=>e.title).join(', '):'без событий'))+'" onclick="calendarChooseDay(\''+ds+'\')"><span class="calendar-number">'+d+'</span>'+items+(entries.length>2?'<span class="calendar-more">+'+(entries.length-2)+'</span>':'')+'</button>';
+ }
+ out+='</div><p class="mut calendar-tip">Нажми на дату — ниже откроются все записи этого дня.</p></div>';
+ out+='<div id="dayinfo" class="card calendar-day-detail"></div>';
+ return out;
+}
+function calendarChooseDay(ds){
+ selectedCalendarDay=ds;
+ const old=document.querySelector('.calendar-date.calendar-selected');if(old)old.classList.remove('calendar-selected');
+ const dateEl=[...document.querySelectorAll('.calendar-date')].find(x=>x.getAttribute('aria-label')?.startsWith(ds+':'));
+ if(dateEl)dateEl.classList.add('calendar-selected');
+ pickDay(ds);
+}
 function addCustom(){const d=document.getElementById('cev_d').value,t2=document.getElementById('cev_t2').value.trim(),tm=document.getElementById('cev_t').value;if(!d||!t2){toast('Нужны дата и название');return}S.custom.push({id:uid(),date:d,time:tm,title:t2});save();render();toast('Добавлено!')}
 
 /* ===== КУРСЫ ===== */
@@ -1261,11 +1318,12 @@ function calendarEnsureSpecialEvent(){
 }
 function vCalPlus(){
  calendarEnsureSpecialEvent();
- let out='<div class="card"><h3>🗓️ Мой календарь</h3><p class="mut">Все события, записи к врачам, мероприятия с Алёной, занятия и контрольные сроки видны по датам ниже.</p></div>';
+ const future=calendarFutureDates(),upcoming=future.filter(ds=>ds>=iso(new Date())).slice(0,8);
+ let out='<div class="card calendar-intro"><h3>🗓️ Мой календарь</h3><p class="mut">Ближайшие записи — сразу ниже. Выбери дату в компактном календаре, чтобы увидеть все события на этот день.</p></div>';
+ out+=calendarAgendaCard(upcoming,'📌 Ближайшие события', 'Предстоящих записей с датой пока нет.');
  out+=vCal();
- const future=calendarFutureDates();
- out+=calendarAgendaCard(future,'⏭️ Предстоящие события · '+future.reduce((n,d)=>n+calendarDateRows(d).length,0), 'Нет будущих событий с указанной датой.');
- out+='<div class="card"><h3>＋ Добавить встречу или событие</h3><div class="frm"><input type="date" id="cev_d" value="'+iso(new Date())+'"><input type="time" id="cev_t"><input type="text" id="cev_t2" placeholder="Что запланировано?" style="flex:2"><button class="add" onclick="addCustom()">＋</button></div><p class="mut">Врачебные записи вводятся в разделе «Врачи и записи» и сразу отображаются в календаре. Время телемоста 25 декабря пока не указано.</p></div>';
+ if(future.length>8)out+=calendarAgendaCard(future.slice(8),'📅 Дальнейшие планы', 'Других событий пока нет.');
+ out+='<div class="card"><h3>＋ Новое событие</h3><div class="frm"><input type="date" id="cev_d" value="'+iso(new Date())+'"><input type="time" id="cev_t"><input type="text" id="cev_t2" placeholder="Что запланировано?" style="flex:2"><button class="add" onclick="addCustom()">＋</button></div></div>';
  return out;
 }
 
