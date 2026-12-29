@@ -1573,14 +1573,14 @@ function voiceNet(t){const a=t.toLowerCase();if(/академи/.test(a))return 
 function voiceCategory(dest,t){return dest==='social'?(/академи/.test(t.toLowerCase())?'Академия семьи':/юрист/.test(t.toLowerCase())?'Мама-юрист':'Детская афиша'):{docs:'Здоровье',beauty:'Красота и уход',groceries:'Покупки',buys:'Покупки',orders:'Покупки',kind:'Садик',calls:'Личное',gifts:'Подарки',estate:'Недвижимость',custom:'Личное',notes:'Личное'}[dest]||v6guessCategory(t)}
 function voiceSplit(raw){return raw.replace(/\s+(?:точка с запятой|новое дело|следующее дело)\s+/gi,';').replace(/,\s*(?=(?:завтра|сегодня|послезавтра|в\s+(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)|купить|заказать|записаться|позвонить|подготовить|опубликовать))/gi,'; ').replace(/\s+и\s+(?=(?:купить|заказать|позвонить|записаться|подготовить|опубликовать)\b)/gi,'; ').split(/\s*(?:[;\n]+|\s+а ещё\s+|\s+а еще\s+|\s+и ещё\s+|\s+и еще\s+|\s+также\s+|\s+потом\s+)\s*/i).map(s=>s.trim().replace(/[.!]+$/,'')).filter(Boolean)}
 function v6captureDraft(){
- const el=document.getElementById('v6speech');if(!el)return;
+ const el=document.getElementById(cur==='home'?'homeVoiceText':'v6speech');if(!el)return;
  const raw=el.value.trim();if(!raw){toast('Сначала введи или продиктуй текст');return}
  const items=voiceSplit(raw);
  S.v6.captureDraft=items.map(t=>{const dest=voiceDestination(t),when=voiceTimeInfo(t);
  return{id:uid(),t,due:v6datePhrase(t),time:when.time,timeAmbiguous:when.ambiguous,timeOptions:when.options||[],dest,
  net:dest==='social'?voiceNet(t):'',category:voiceCategory(dest,t),minutes:15,
  priority:/срочно|обязательно|важно/i.test(t)?'важно':'обычно',selected:true};});
- save();render();toast('Распознано '+items.length+' дел. Проверь даты и разделы перед сохранением');
+ save();if(cur==='home')go('voice');else render();toast('Распознано '+items.length+' дел. Проверь даты и разделы перед сохранением');
 }
 function v6draftUpdate(id,field,val){
  const x=S.v6.captureDraft.find(x=>x.id===id);if(!x)return;
@@ -1631,7 +1631,7 @@ function startVoiceFromHome(){
   toast('Голосовой помощник убран. Введи дело в поле быстрой записи.');
 }
 let v6recognizer=null;
-function v6voiceStart(){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){toast('Браузер не поддерживает распознавание речи — используй текст');return}try{if(v6recognizer){v6recognizer.stop();v6recognizer=null;return}const r=new Speech();v6recognizer=r;r.lang='ru-RU';r.interimResults=false;r.continuous=false;r.onresult=e=>{r._gotResult=true;const el=document.getElementById('v6speech');if(el)el.value=(el.value?el.value.trim()+'; ':'')+e.results[0][0].transcript};r.onerror=e=>{v6recognizer=null;toast(e.error==='not-allowed'?'Разреши доступ к микрофону в настройках Chrome или введи текст':'Микрофон: '+(e.error||'ошибка')+'; можно ввести текст')};r.onend=()=>{v6recognizer=null;const b=document.getElementById('v6voicebtn');if(b)b.textContent='🎤 Продиктовать';if(r._gotResult&&cur==='voice')v6captureDraft()};r.start();const b=document.getElementById('v6voicebtn');if(b)b.textContent='■ Остановить';}catch(e){v6recognizer=null;toast('Распознавание недоступно: '+e.message)}}
+function v6voiceStart(){const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech){toast('Браузер не поддерживает распознавание речи — используй текст');return}try{if(v6recognizer){v6recognizer.stop();v6recognizer=null;return}const r=new Speech();v6recognizer=r;r.lang='ru-RU';r.interimResults=false;r.continuous=false;r.onresult=e=>{r._gotResult=true;const el=document.getElementById(cur==='home'?'homeVoiceText':'v6speech');if(el)el.value=(el.value?el.value.trim()+'; ':'')+e.results[0][0].transcript};r.onerror=e=>{v6recognizer=null;toast(e.error==='not-allowed'?'Разреши доступ к микрофону в настройках Chrome или введи текст':'Микрофон: '+(e.error||'ошибка')+'; можно ввести текст')};r.onend=()=>{v6recognizer=null;const b=document.getElementById(cur==='home'?'homeVoiceBtn':'v6voicebtn');if(b)b.textContent=cur==='home'?'🎤 Говорить':'🎤 Продиктовать';if(r._gotResult&&(cur==='voice'||cur==='home'))v6captureDraft()};r.start();const b=document.getElementById(cur==='home'?'homeVoiceBtn':'v6voicebtn');if(b)b.textContent='■ Остановить';}catch(e){v6recognizer=null;toast('Распознавание недоступно: '+e.message)}}
 const V6_HOLIDAY_TYPES={birthday:{title:'День рождения',tasks:[[-30,'Определить формат праздника и бюджет'],[-21,'Продумать подарок и проверить сроки доставки'],[-14,'Заказать подарок и необходимые товары'],[-10,'Подготовить поздравление от ребёнка'],[-7,'Проверить готовность подарка и место праздника'],[-3,'Подготовить меню и список продуктов'],[-1,'Проверить оформление, торт и последние детали'],[0,'Поздравить и насладиться праздником']]},newyear:{title:'Новый год',tasks:[[-35,'Определить планы на новогодние дни'],[-30,'Составить список подарков'],[-24,'Подготовить адвент-календарь'],[-21,'Заказать подарки с запасом доставки'],[-14,'Продумать праздничное меню'],[-7,'Проверить украшения и докупить недостающее'],[-3,'Купить продукты к празднику'],[-1,'Подготовить праздничную одежду и подарки'],[0,'Отметить праздник']]},kindergarten:{title:'Праздник в садике',tasks:[[-21,'Уточнить требования к костюму и время праздника'],[-14,'Подобрать костюм или заказать недостающее'],[-7,'Подготовить необходимые вещи'],[-1,'Собрать одежду и всё необходимое'],[0,'Взять вещи и прийти вовремя']]},custom:{title:'Свой праздник',tasks:[[-21,'Определить план и бюджет'],[-14,'Подготовить покупки и подарки'],[-7,'Проверить готовность'],[-1,'Собрать необходимое'],[0,'Провести праздник']]}};
 function v6addHoliday(){const type=document.getElementById('v6holidaytype').value,name=document.getElementById('v6holidayname').value.trim(),date=document.getElementById('v6holidaydate').value;if(!date||!name){toast('Укажи название и дату');return}const h={id:uid(),type,name,date,created:iso(new Date()),tasks:V6_HOLIDAY_TYPES[type].tasks.map(([offset,t])=>({id:uid(),offset,t,done:0,include:true}))};S.v6.holidays.push(h);save();render();toast('План праздника сформирован — проверь этапы')}
 function v6holidayDue(date,days){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return iso(d)}
@@ -1778,7 +1778,10 @@ function learningReminderPanel(){
  return out+'</div>';
 }
 
-function v6home(){return homeOutingPreview()+homeAppealsPreview()+learningReminderPanel()+adventHomePanel()+v5home()}
+function v6home(){return homeVoicePanel()+homeOutingPreview()+homeAppealsPreview()+learningReminderPanel()+adventHomePanel()+v5home()}
+function homeVoicePanel(){
+ return '<div class="card home-voice"><h3>🎤 Голосовая запись</h3><p class="mut">Продиктуй дело, встречу или запись к врачу. После распознавания проверь дату и раздел перед сохранением.</p><div class="v6field"><textarea id="homeVoiceText" rows="2" placeholder="Например: завтра в 10 записаться к педиатру"></textarea></div><div class="v6field"><button id="homeVoiceBtn" class="btn g" onclick="v6voiceStart()">🎤 Говорить</button><button class="btn" onclick="v6captureDraft()">Разобрать запись</button></div></div>';
+}
 
 /* Lightweight integrity check available locally; does not send private records anywhere. */
 function plannerIntegrity(){
