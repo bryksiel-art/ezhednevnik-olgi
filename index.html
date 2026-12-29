@@ -2360,7 +2360,7 @@ renderTabs();render();document.getElementById('bell').textContent=S.bell?'🔔':
 
 // Offline app shell cache, only available when served from HTTPS/localhost.
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  const freshVersion='2026-12-22-compact-event-calendar-v45';
+  const freshVersion='2026-12-29-voice-entry-v46';
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(sessionStorage.getItem('olga-sw-reloaded')!==freshVersion){
       sessionStorage.setItem('olga-sw-reloaded',freshVersion);
